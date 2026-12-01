@@ -1,4 +1,4 @@
-import { PhoneActions } from '../../phoneActions';
+import { PhoneLists } from '../../phoneLists';
 
 /** Parent of every phone screen object: the phone helpers (looks, taps, typing, step log) - the twin of BasePage. */
-export abstract class BaseScreen extends PhoneActions {}
+export abstract class BaseScreen extends PhoneLists {}

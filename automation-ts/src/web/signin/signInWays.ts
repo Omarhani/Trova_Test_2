@@ -15,6 +15,9 @@ const DEPS: ProvenDeps = {
   recipe: (login) => recipeFor(login, 'web'),
 };
 
+/** a learned recipe that never signed in yet - not trusted until it worked once */
+const NOT_TRIED = 'new';
+
 /**
  * The login's sign-in call is known and proven on this environment - the platform's shared sign-in
  * worked, or the login has its sign-in recipe and the platform's own sign-in was not refused. Else the run signs in on the
@@ -28,8 +31,8 @@ export function apiProven(login: string, d: ProvenDeps = DEPS): boolean {
     return false; // the platform's own sign-in behind the screens was refused
   }
   try {
-    const source = d.recipe(login).source;
-    return !(typeof source === 'string' && source.startsWith('Prefilled'));
+    const { source, trust } = d.recipe(login);
+    return trust !== NOT_TRIED && !(typeof source === 'string' && source.startsWith('Prefilled'));
   } catch {
     return false;
   }
@@ -37,13 +40,15 @@ export function apiProven(login: string, d: ProvenDeps = DEPS): boolean {
 
 /**
  * API FIRST: the login has a quick sign-in to try before the screen -
- * a proven one, or any recipe the platform has (a prefilled one too). Its shared sign-in refused = none.
+ * a proven one, or any recipe the platform has (a prefilled one too), not a learned one that never worked yet. Its
+ * shared sign-in refused = none.
  */
 export function quickKnown(login: string, d: ProvenDeps = DEPS): boolean {
   if (apiProven(login, d)) return true;
   try {
     d.shared(login);
-    return d.recipe(login).calls !== undefined;
+    const { calls, trust } = d.recipe(login);
+    return calls !== undefined && trust !== NOT_TRIED;
   } catch {
     return false;
   }

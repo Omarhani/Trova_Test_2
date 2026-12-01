@@ -59,6 +59,16 @@ export class PhoneActions {
     this.picture();
   }
 
+  /** taps the match that shows this text on the screen just looked at; false = it is not there */
+  protected async tapMatch(s: ScreenSnapshot, selector: string, text: string): Promise<boolean> {
+    const at = s.middle(selector, text);
+    if (!at) return false;
+    this.say('click', text, selector, s.mark(selector, text) ?? {});
+    await this.shell('input', 'tap', String(at[0]), String(at[1]));
+    this.picture();
+    return true;
+  }
+
   /**
    * taps the field the way a finger does, empties it from both ends (core/fieldKeys), types the value
    * with real key presses (core/phoneTyping, Arabic through the Unicode keyboard) and reads the box back: it must hold exactly
