@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Employee check 419">
+    <parameter name="employee_second_name" value="Trova"/>
+    <parameter name="employee_user_name" value="tc.add.emp+{run:10}@t2.sa"/>
+    <parameter name="employee_job_number" value="{run:10}"/>
+
+    <test name="Log in programmatically">
+        <parameter name="signedInAs" value="admin"/>
+        <classes><class name="ts:tests/api/signIn/logIn.spec.ts"><methods><include name="logInProgrammatically"/></methods></class></classes>
+    </test>
+
+    <test name="TC-6 - Add a new employee with all required data">
+        <parameter name="signedInAs" value="admin"/>
+        <parameter name="employee_first_name" value="Omar"/>
+        <parameter name="employee_department" value="Test"/>
+        <parameter name="employee_job_title" value="Accountant"/>
+        <groups><run><include name="Web"/></run></groups>
+        <classes><class name="ts:tests/web/pendingRequests/PendingRequestsTests.spec.ts"><methods><include name="testAddANewEmployeeWithAllRequiredData"/></methods></class></classes>
+    </test>
+
+    <test name="TC-7 - Edit a pending employee's first name and job title">
+        <parameter name="signedInAs" value="admin"/>
+        <parameter name="new_first_name" value="Edited{run:11}"/>
+        <parameter name="new_job_title" value="Senior Accountant"/>
+        <groups><run><include name="Web"/></run></groups>
+        <classes><class name="ts:tests/web/pendingRequests/PendingRequestsTests.spec.ts"><methods><include name="testEditAPendingEmployeesFirstNameAndJobTitle"/></methods></class></classes>
+    </test>
+
+    <test name="TC-8 - Delete a pending registration request">
+        <parameter name="signedInAs" value="admin"/>
+        <groups><run><include name="Web"/></run></groups>
+        <classes><class name="ts:tests/web/pendingRequests/PendingRequestsTests.spec.ts"><methods><include name="testDeleteAPendingRegistrationRequest"/></methods></class></classes>
+    </test>
+</suite>

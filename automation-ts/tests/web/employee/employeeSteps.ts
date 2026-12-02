@@ -15,8 +15,8 @@ export interface SaveSeen {
   drawerClosed: boolean;
 }
 
-/** Steps 2-9 of "Add a new employee" on the open page; the saved employee is handed to the tests in handTo right after the save */
-export async function addEmployee(requests: PendingRequestsPage, employee: NewEmployee, expectedToast: string, handTo: string[]): Promise<SaveSeen> {
+/** Opens the Add employee drawer and fills every required field */
+export async function fillNewEmployee(requests: PendingRequestsPage, employee: NewEmployee): Promise<void> {
   await requests.openAddEmployee();
   await requests.typeFirstName(employee.firstName);
   await requests.typeLastName(employee.lastName);
@@ -24,6 +24,11 @@ export async function addEmployee(requests: PendingRequestsPage, employee: NewEm
   await requests.typeJobNumber(employee.jobNumber);
   await requests.selectDepartment(employee.department);
   await requests.typeJobTitle(employee.jobTitle);
+}
+
+/** Steps 2-9 of "Add a new employee" on the open page; the saved employee is handed to the tests in handTo right after the save */
+export async function addEmployee(requests: PendingRequestsPage, employee: NewEmployee, expectedToast: string, handTo: string[]): Promise<SaveSeen> {
+  await fillNewEmployee(requests, employee);
   await requests.clickSave();
   const toast = await requests.toastAfterSave(expectedToast);
   const drawerClosed = await requests.drawerClosed();
@@ -32,7 +37,7 @@ export async function addEmployee(requests: PendingRequestsPage, employee: NewEm
 }
 
 /** Steps 2-3 of Edit / Delete: the Incomplete tab, then search the user name (Enter) */
-async function findInIncomplete(requests: PendingRequestsPage, userName: string): Promise<void> {
+export async function findInIncomplete(requests: PendingRequestsPage, userName: string): Promise<void> {
   await requests.openIncompleteTab();
   await requests.searchFor(userName);
 }

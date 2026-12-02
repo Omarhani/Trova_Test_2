@@ -6,6 +6,9 @@ export const PendingRequestsTexts = {
   search: ['بحث'],
   save: ['حفظ'],
   ok: ['موافق'],
+  nameColumn: ['الاسم'],
+  jobNumberColumn: ['الرقم الوظيفي'],
+  departmentColumn: ['الإدارة'],
 } as const;
 
 /** "Department: first department in the list" - the test data that means "pick the first real department" */
