@@ -34,8 +34,19 @@ export class PendingRequestsPage extends BasePage {
   private readonly confirmMessage = By.xpath("//*[@role='dialog']//h2[@id='swal2-title']");
   private readonly okButton = By.xpath(`//*[@role='dialog']//button[${textIs(PendingRequestsTexts.ok)}]`);
 
+  private readonly closeFormButton = By.xpath("//mat-dialog-container//button[i[contains(@class,'ri-close-line')]]");
+  private readonly anyRow = By.xpath('//table//tbody//tr');
+
+  /** the option with this name, upper and lower case read as the same */
   private departmentOption(name: string): string {
-    return By.xpath(`//mat-option[@role='option'][normalize-space()=${xpathLiteral(name)}]`);
+    const lower = "translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
+    return By.xpath(`//mat-option[@role='option'][${lower}=${xpathLiteral(name.trim().toLowerCase())}]`);
+  }
+
+  /** the cell under a column header in the row showing this user name */
+  private cellOf(userName: string, header: readonly string[]): string {
+    const column = `count(//table//thead//th[${textIs(header)}]/preceding-sibling::th)+1`;
+    return By.xpath(`//table//tbody//tr[td[normalize-space()=${xpathLiteral(userName)}]]/*[position()=${column}]`);
   }
 
   private rowOf(userName: string): string {
@@ -124,6 +135,39 @@ export class PendingRequestsPage extends BasePage {
   async openEditEmployee(userName: string): Promise<void> {
     await this.click(this.editButtonOf(userName), 10, 'Edit employee button');
     await this.shown(this.firstNameInput, 10, 'The Edit employee form');
+  }
+
+  /** the name the list shows for this user name, once it reads expected (the last one seen otherwise) */
+  async nameBecomes(userName: string, expected: string): Promise<string> {
+    return this.textBecomes(this.cellOf(userName, PendingRequestsTexts.nameColumn), expected, 15);
+  }
+
+  async jobNumberBecomes(userName: string, expected: string): Promise<string> {
+    return this.textBecomes(this.cellOf(userName, PendingRequestsTexts.jobNumberColumn), expected, 15);
+  }
+
+  /** the department the list shows for this user name */
+  async departmentOf(userName: string): Promise<string> {
+    return this.textOf(this.cellOf(userName, PendingRequestsTexts.departmentColumn), 15);
+  }
+
+  /** the open form's first name, once it reads expected (what it holds otherwise) */
+  async firstNameInForm(expected: string): Promise<string> {
+    return this.valueBecomes(this.firstNameInput, expected, 10);
+  }
+
+  async jobTitleInForm(expected: string): Promise<string> {
+    return this.valueBecomes(this.jobTitleInput, expected, 10);
+  }
+
+  async closeForm(): Promise<void> {
+    await this.click(this.closeFormButton, 10, 'Close form button');
+    if (!(await this.isGoneWithin(this.drawer, 10))) throw new Error('The employee form did not close within 10 s');
+  }
+
+  /** all rows of the list once their count is expected (an empty list shows no table at all) */
+  async allRowsBecome(expected: number): Promise<number> {
+    return this.countBecomes(this.anyRow, expected, 15);
   }
 
   async clickDelete(userName: string): Promise<void> {

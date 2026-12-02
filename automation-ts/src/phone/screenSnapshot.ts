@@ -1,5 +1,6 @@
 import { Bounds } from '../core/checkTap';
 import { FieldState } from '../core/fieldKeys';
+import { oneLine } from '../core/listSearch';
 import { SetUpProblem } from '../report/failureKind';
 import { elements } from './pageTree';
 
@@ -25,7 +26,7 @@ export interface ScreenNode {
 }
 
 /**
- * The phone screen read ONCE (one page tree, about 0.2 s - the AI-run tools' way) and asked in memory: is an element
+ * The phone screen read ONCE (one page tree, about 0.2 s) and asked in memory: is an element
  * there, where is its middle, which boxes are ticked.
  * A locator is read by the resource ids and descriptions it names; a locator this cannot read fails, never guessed.
  */
@@ -47,9 +48,9 @@ export class ScreenSnapshot {
     return this.find(selector) !== undefined;
   }
 
-  /** the element's middle (where a finger taps); undefined when it is not on the screen */
-  middle(selector: string): [number, number] | undefined {
-    const n = this.find(selector);
+  /** the element's middle (where a finger taps), with text the match that shows it; undefined when it is not on the screen */
+  middle(selector: string, text?: string): [number, number] | undefined {
+    const n = this.find(selector, text);
     return n ? [Math.round((n.bounds[0] + n.bounds[2]) / 2), Math.round((n.bounds[1] + n.bounds[3]) / 2)] : undefined;
   }
 
@@ -57,8 +58,8 @@ export class ScreenSnapshot {
    * the element's box and the screen's size (phone pixels), sent with the step so the run page marks it like a web
    * step; undefined when it is not on the screen
    */
-  mark(selector: string): { b: Bounds; sw: number; sh: number } | undefined {
-    const n = this.find(selector);
+  mark(selector: string, text?: string): { b: Bounds; sw: number; sh: number } | undefined {
+    const n = this.find(selector, text);
     if (!n) return undefined;
     const sw = Math.max(...this.nodes.map((x) => x.bounds[2])), sh = Math.max(...this.nodes.map((x) => x.bounds[3]));
     return { b: [...n.bounds] as Bounds, sw, sh };
@@ -79,7 +80,17 @@ export class ScreenSnapshot {
       .sort((a, b) => a.bounds[1] - b.bounds[1]).map((n) => ({ id: n.id, checked: n.checked, bounds: n.bounds }));
   }
 
-  private find(selector: string): ScreenNode | undefined {
+  /** the text (else the description) of every match, in the order the screen gives them */
+  texts(selector: string): string[] {
+    return this.nodes.filter(this.matcher(selector)).map((n) => (n.password ? '' : n.text || n.desc));
+  }
+
+  private find(selector: string, text?: string): ScreenNode | undefined {
+    const match = this.matcher(selector);
+    return this.nodes.find((n) => match(n) && (text === undefined || oneLine(n.text || n.desc) === text));
+  }
+
+  private matcher(selector: string): (n: ScreenNode) => boolean {
     // an id may come with its package ("com.android.permissioncontroller:id/...") - the screen's ids do not
     const ids = [...selector.matchAll(/@resource-id\s*=\s*["']([^"']+)["']/g)].map((m) => m[1].replace(ID_PACKAGE, ''));
     const idParts = [...selector.matchAll(/contains\(@resource-id,\s*["']([^"']+)["']\)/g)].map((m) => m[1].replace(ID_PACKAGE, ''));
@@ -88,8 +99,8 @@ export class ScreenSnapshot {
     const starts = [...selector.matchAll(/starts-with\(@content-desc,\s*["']([^"']+)["']\)/g)].map((m) => m[1]);
     const tips = [...selector.matchAll(/@tooltip-text\s*=\s*["']([^"']+)["']/g)].map((m) => m[1]);
     if (!ids.length && !idParts.length && !descs.length && !contains.length && !starts.length && !tips.length) throw new SetUpProblem(UNREADABLE);
-    return this.nodes.find((n) => ids.includes(n.id) || idParts.some((p) => n.id.includes(p)) || descs.includes(n.desc)
-      || contains.some((c) => n.desc.includes(c)) || starts.some((p) => n.desc.startsWith(p)) || tips.includes(n.tip));
+    return (n) => ids.includes(n.id) || idParts.some((p) => n.id.includes(p)) || descs.includes(n.desc)
+      || contains.some((c) => n.desc.includes(c)) || starts.some((p) => n.desc.startsWith(p)) || tips.includes(n.tip);
   }
 }
 
