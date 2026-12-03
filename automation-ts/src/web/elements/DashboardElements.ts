@@ -1,0 +1,9 @@
+// Made by Trova, do not edit. Trova writes this file again from the page elements it found on the live pages.
+// Your own page files use these elements; a change you need goes through Trova.
+import { By } from "../by";
+
+export class DashboardElements {
+  // طلبات التسجيل link
+  // English or Arabic text
+  static readonly link = By.xpath("//a[normalize-space()='طلبات التسجيل' or @aria-label='طلبات التسجيل']");
+}
