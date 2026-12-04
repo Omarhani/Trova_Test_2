@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Phone sign-in once">
+    <parameter name="servers" value="Live,Stage,Test,Live-Dr"/>
+    <parameter name="server_to_pick" value="Stage"/>
+    <parameter name="first_open_server" value="Live"/>
+
+    <test name="Log in programmatically">
+        <parameter name="signedInAs" value="admin"/>
+        <classes><class name="ts:tests/api/signIn/logIn.spec.ts"><methods><include name="logInProgrammatically"/></methods></class></classes>
+    </test>
+
+    <test name="Pick the Stage server on the account screen">
+        <parameter name="signedInAs" value="admin"/>
+        <groups><run><include name="Mob"/></run></groups>
+        <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testPickTheStageServerOnTheAccountScreen"/></methods></class></classes>
+    </test>
+
+    <test name="The same user starts where the last block left the app">
+        <parameter name="signedInAs" value="admin"/>
+        <groups><run><include name="Mob"/></run></groups>
+        <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testTheSameUserStartsWhereTheLastBlockLeftTheApp"/></methods></class></classes>
+    </test>
+
+    <test name="The app starts clean when its data is not kept">
+        <parameter name="signedInAs" value="admin"/>
+        <parameter name="keepAppData" value="false"/>
+        <groups><run><include name="Mob"/></run></groups>
+        <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testAppStartsCleanWhenItsDataIsNotKept"/></methods></class></classes>
+    </test>
+</suite>
