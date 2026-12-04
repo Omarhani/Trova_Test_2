@@ -10,10 +10,10 @@
         <classes><class name="ts:tests/api/signIn/logIn.spec.ts"><methods><include name="logInProgrammatically"/></methods></class></classes>
     </test>
 
-    <test name="Pick the Stage server on the account screen">
+    <test name="Pick a server and switch the app to Arabic">
         <parameter name="signedInAs" value="admin"/>
         <groups><run><include name="Mob"/></run></groups>
-        <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testPickTheStageServerOnTheAccountScreen"/></methods></class></classes>
+        <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testPickAServerAndSwitchTheAppToArabic"/></methods></class></classes>
     </test>
 
     <test name="The same user reopens the app with its data kept">
