@@ -4,6 +4,6 @@ import { By } from "../by";
 
 export class DashboardElements {
   // طلبات التسجيل link
-  // English or Arabic text
+  // Kept this name because your code uses it; its readable name is tlbatAltsjylLink
   static readonly link = By.xpath("//a[normalize-space()='طلبات التسجيل' or @aria-label='طلبات التسجيل']");
 }
