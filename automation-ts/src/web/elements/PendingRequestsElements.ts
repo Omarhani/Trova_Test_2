@@ -4,10 +4,11 @@ import { By } from "../by";
 
 export class PendingRequestsElements {
   // Add Employee button
-  static readonly addEmployeeButton = By.xpath("//*[self::button or @role='button'][normalize-space()='Add Employee' or @aria-label='Add Employee' or @value='Add Employee']");
+  // English or Arabic text
+  static readonly addEmployeeButton = By.xpath("//*[self::button or @role='button'][normalize-space()='Add Employee' or @aria-label='Add Employee' or @value='Add Employee' or normalize-space()='اضافة موظف' or @aria-label='اضافة موظف' or @value='اضافة موظف'] | //button[normalize-space()='اضافة موظف']");
 
   // اضافة موظف button
-  // Kept this name because your code uses it; its readable name is adafaMwzfButton
+  // Same element as addEmployeeButton; kept because your code uses this name
   static readonly button = By.xpath("//*[self::button or @role='button'][normalize-space()='اضافة موظف' or @aria-label='اضافة موظف' or @value='اضافة موظف'] | //button[normalize-space()='اضافة موظف']");
 
   // غير مستكمل 1 button
