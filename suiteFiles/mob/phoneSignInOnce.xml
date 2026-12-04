@@ -16,10 +16,10 @@
         <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testPickTheStageServerOnTheAccountScreen"/></methods></class></classes>
     </test>
 
-    <test name="The same user starts where the last block left the app">
+    <test name="The same user reopens the app with its data kept">
         <parameter name="signedInAs" value="admin"/>
         <groups><run><include name="Mob"/></run></groups>
-        <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testTheSameUserStartsWhereTheLastBlockLeftTheApp"/></methods></class></classes>
+        <classes><class name="ts:tests/mob/accountScreen/AccountScreenTests.spec.ts"><methods><include name="testTheSameUserReopensTheAppWithItsDataKept"/></methods></class></classes>
     </test>
 
     <test name="The app starts clean when its data is not kept">

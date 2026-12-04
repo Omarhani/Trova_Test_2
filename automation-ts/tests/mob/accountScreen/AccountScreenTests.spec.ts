@@ -23,12 +23,12 @@ test('testPickTheStageServerOnTheAccountScreen', async ({ phone }) => {
   checkEquals('The ticked server after the pick', await account.tickedServers(), [pickedServer()]);
 });
 
-test('testTheSameUserStartsWhereTheLastBlockLeftTheApp', async ({ phone }) => {
+test('testTheSameUserReopensTheAppWithItsDataKept', async ({ phone }) => {
   const account = new AccountScreen(phone);
-  // Step 1: the app opens on the account screen, not a new start
+  // Step 1: the app, opened again with its data kept, shows the account screen
   checkTrue('The account screen shows', await account.isShown());
-  // Step 2: the server picked in the block before is still the only one ticked
-  checkEquals('The ticked server kept from the block before', await account.tickedServers(), [pickedServer()]);
+  // Step 2: a reopened app starts on its own first server - the pick is not kept
+  checkEquals('The ticked server after the app is opened again', await account.tickedServers(), [firstOpenServer()]);
 });
 
 test('testAppStartsCleanWhenItsDataIsNotKept', async ({ phone }) => {

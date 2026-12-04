@@ -9,15 +9,18 @@ export interface ServerBox {
 }
 
 const SERVER_BOX_PREFIX = 'server_checkbox_';
+/** the screen's welcome words in English or Arabic */
+const WELCOME = ['Welcome to', 'مرحبا بك في'];
 
 /** The app's account screen ("Welcome to AVAILO"): the account code box and the server list */
 export class AccountScreen extends BaseScreen {
   private readonly accountCodeField = "//android.widget.EditText[@resource-id='account_code_text_field']";
   private readonly serverBoxes = `//android.widget.CheckBox[contains(@resource-id,'${SERVER_BOX_PREFIX}')]`;
 
-  /** the account screen shows: its welcome words and the account code box */
+  /** the account screen shows: its welcome words (English or Arabic) and the account code box */
   async isShown(seconds = 30): Promise<boolean> {
-    return (await this.shows('Welcome to', seconds)) && this.isPresent(this.accountCodeField, 10);
+    const welcome = (s: ScreenSnapshot) => s.nodes.some((n) => WELCOME.some((w) => n.text.includes(w) || n.desc.includes(w)));
+    return (await this.lookUntil(welcome, seconds)) !== undefined && this.isPresent(this.accountCodeField, 10);
   }
 
   /** the server list top to bottom, each with its tick */
