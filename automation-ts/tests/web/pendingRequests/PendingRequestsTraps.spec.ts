@@ -42,3 +42,9 @@ test('testDeleteAPendingRegistrationRequestTrap', async ({ page }) => {
   checkEquals('Rows for the deleted user name after a new search', seen.rowsAfter, 0);
   checkEquals('Rows in the whole list after the new search', await requests.allRowsBecome(0), 1);
 });
+
+test('testKan429TestCase1CodeSignInTrap', async ({ page }) => {
+  const requests = await new SideMenu(page).openRegistrationRequests();
+  checkTrue('The Registration Requests table shows', await requests.requestsTableShown());
+  checkEquals('Rows of pending requests shown', await requests.pendingRowsShown(), 0);
+});

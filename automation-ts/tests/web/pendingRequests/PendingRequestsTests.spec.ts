@@ -42,3 +42,9 @@ test('testDeleteAPendingRegistrationRequest', async ({ page }) => {
   checkEquals('Rows in the whole list after the new search', await requests.allRowsBecome(0), 0);
   runRecords.forget(KEPT_EMPLOYEE, userName);
 });
+
+test('testKan429TestCase1CodeSignIn', async ({ page }) => {
+  const requests = await new SideMenu(page).openRegistrationRequests();
+  checkTrue('The Registration Requests table shows', await requests.requestsTableShown());
+  checkTrue('The table lists pending requests (rows shown)', (await requests.pendingRowsShown()) > 0);
+});

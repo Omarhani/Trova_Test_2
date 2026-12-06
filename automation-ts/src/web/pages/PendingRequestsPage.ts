@@ -36,6 +36,7 @@ export class PendingRequestsPage extends BasePage {
 
   private readonly closeFormButton = By.xpath("//mat-dialog-container//button[i[contains(@class,'ri-close-line')]]");
   private readonly anyRow = By.xpath('//table//tbody//tr');
+  private readonly requestsTable = By.xpath('//table[.//thead]');
 
   /** the option with this name, upper and lower case read as the same */
   private departmentOption(name: string): string {
@@ -168,6 +169,16 @@ export class PendingRequestsPage extends BasePage {
   /** all rows of the list once their count is expected (an empty list shows no table at all) */
   async allRowsBecome(expected: number): Promise<number> {
     return this.countBecomes(this.anyRow, expected, 15);
+  }
+
+  /** true once the table of pending requests shows (waits up to 15 s) */
+  async requestsTableShown(): Promise<boolean> {
+    return this.isShownWithin(this.requestsTable, 15);
+  }
+
+  /** the rows of pending requests the table shows, once at least one has loaded (0 when none within 15 s) */
+  async pendingRowsShown(): Promise<number> {
+    return this.rowsShownWithin(this.anyRow, 15);
   }
 
   async clickDelete(userName: string): Promise<void> {
