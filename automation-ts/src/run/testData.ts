@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { AppFileFacts } from '../phone/appFileInstall';
 import { asObject, asText, byName, JsonObject, section } from './runDataFile';
 
 /** The phone app of the environment (Test Data -> Environments -> Mobile app). */
@@ -63,6 +64,16 @@ export class TestData {
   mobile(): MobileApp {
     const m = asObject(this.read().MOBILE);
     return { appPackage: asText(m.APP_PACKAGE), appActivity: asText(m.APP_ACTIVITY), appFile: asText(m.APK_PATH) };
+  }
+
+  /** the app file's facts the platform read from the file, and whether a newer one goes over the phone's app */
+  appFile(): AppFileFacts {
+    const m = asObject(this.read().MOBILE);
+    const code = asText(m.APK_VERSION_CODE);
+    return {
+      appPackage: asText(m.APP_PACKAGE), file: asText(m.APK_PATH), filePackage: asText(m.APK_PACKAGE), version: asText(m.APK_VERSION),
+      versionCode: /^\d+$/.test(code) ? Number(code) : -1, installNewer: asText(m.INSTALL_NEWER) === 'true',
+    };
   }
 
   /** the e-mail inbox the app's e-mails go to (Test Data -> Environments -> E-mail inbox); no server = Gmail */

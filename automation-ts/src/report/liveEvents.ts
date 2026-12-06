@@ -4,6 +4,8 @@
  */
 export type LiveEvent = Record<string, unknown> & { t: string };
 
+import { cleanupNote } from '../run/cleanupNote';
+
 export const LIVE = '@@live ';
 
 /** one console line, ASCII only (Arabic as \uXXXX) so any console encoding keeps it */
@@ -14,6 +16,8 @@ export function liveLine(event: Record<string, unknown>): string {
 
 /** prints one event (from the test process or the reporter) */
 export function emit(type: string, fields: Record<string, unknown> = {}): void {
+  const note = cleanupNote.before(type); // the clean-up's first action says the clean-up starts
+  if (note) process.stdout.write(`${liveLine({ t: 'log', text: note })}\n`);
   process.stdout.write(`${liveLine({ t: type, ...fields })}\n`);
 }
 

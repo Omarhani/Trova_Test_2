@@ -2,10 +2,13 @@ import { typeText } from '../core/phoneTyping';
 import { clearCommands, clearCount, FULL, typedRight, wrongField } from '../core/fieldKeys';
 import { emit } from '../report/liveEvents';
 import { typedValue, ValueFields } from '../report/typedValue';
+import { secretTyping } from '../report/savedSecrets';
 import { currentStep, nextStep } from '../report/stepNumbers';
 import { liveFrames } from '../report/liveFrames';
 import { ScreenSnapshot } from './screenSnapshot';
-import { onPhone } from './phoneGone';
+import { SWIPE_MS, swipeLine, SwipeWay } from './phoneSwipe';
+import { onPhone, phoneGoneError } from './phoneGone';
+import { waitFor } from '../core/dynamicWait';
 import { PhoneFilm } from './phoneFilm';
 import { Phone } from './phoneSession';
 import { phoneAid, PhoneAid } from './phoneHelpAsk';
@@ -76,8 +79,9 @@ export class PhoneActions {
    * green. A box left wrong is emptied and typed once more (a lost key), then the step fails as Expected / Actual.
    */
   protected async type(selector: string, seconds: number, value: string, element = selector): Promise<void> {
-    const shown = typedValue(element, selector, value);
-    const [x, y] = await this.sayAt('type', element, selector, seconds, shown);
+    let shown: ValueFields = { v: value }; // KAN-376: a password box or a saved secret (also box by box) is a secret too
+    const [x, y] = await this.sayAt('type', element, selector, seconds,
+      (s) => (shown = typedValue(element, selector, value, s?.field(selector)?.password === true || secretTyping.isSecret(value))));
     await this.shell('input', 'tap', String(x), String(y));
     if (await this.typedInto(selector, value, clearCount((await this.look()).field(selector)))) return this.picture();
     await this.shell('input', 'tap', String(x), String(y));
@@ -98,15 +102,13 @@ export class PhoneActions {
     return ScreenSnapshot.of(await onPhone(() => this.phone.getPageSource()));
   }
 
-  /** looks until the screen matches (every 0.2 s, at most seconds); the last look when it did, else undefined */
+  /**
+   * looks until the screen matches (every 0.2 s, at most seconds) through the shared dynamic wait: the last look when it
+   * did, else undefined. A passing read error is "not yet", one that lasts fails with its words, a phone gone at once
+   */
   protected async lookUntil(match: (s: ScreenSnapshot) => boolean, seconds: number): Promise<ScreenSnapshot | undefined> {
-    const until = Date.now() + seconds * 1000;
-    for (;;) {
-      const s = await this.look();
-      if (match(s)) return s;
-      if (Date.now() >= until) return undefined;
-      await this.pause(LOOK_EVERY_MS);
-    }
+    return waitFor(async () => { const s = await this.look(); return match(s) && s; },
+      { maxMs: seconds * 1000, everyMs: LOOK_EVERY_MS, stopOn: phoneGoneError, lastingErrorFails: true });
   }
 
   /** a text shows on the screen (an element's text or description holds it) within seconds - every screen's check */
@@ -118,8 +120,45 @@ export class PhoneActions {
     return (await this.lookUntil((s) => s.has(selector), seconds)) !== undefined;
   }
 
-  protected async pause(ms: number): Promise<void> {
-    await this.phone.pause(ms);
+  /** the element left the screen within seconds (a loading layer, a message, a dialog) - never a fixed wait */
+  protected async isGoneWithin(selector: string, seconds: number): Promise<boolean> {
+    return (await this.lookUntil((s) => !s.has(selector), seconds)) !== undefined;
+  }
+
+  /** the field's text (or the element's text / description) once it shows; "" when it has none - a password is never read */
+  protected async valueOf(selector: string, seconds = 10): Promise<string> {
+    const s = await this.lookUntil((x) => x.has(selector), seconds);
+    const field = s?.field(selector);
+    if (field) return field.password ? '' : field.text;
+    return s?.texts(selector)[0] ?? '';
+  }
+
+  /** swipes up until the element shows on a long screen; fails in plain words when the screen stops moving first */
+  protected async scrollTo(selector: string, seconds: number, element = selector, most = 10): Promise<void> {
+    if (await this.isPresent(selector, seconds)) return;
+    const words = (s: ScreenSnapshot): string => s.nodes.map((n) => n.text || n.desc).join('|');
+    for (let i = 0; i < most; i++) {
+      const before = words(await this.look());
+      await this.swipe('up', `Scroll to ${element}`);
+      if (await this.isPresent(selector, 1)) return;
+      if (words(await this.look()) === before) throw new Error(`${element} did not show after scrolling to the end`);
+    }
+    throw new Error(`${element} did not show after ${most} swipes`);
+  }
+
+  /** one finger swipe across the middle of the screen ('up' shows what is below) */
+  protected async swipe(way: SwipeWay, element = `Swipe ${way}`): Promise<void> {
+    const [w, h] = (await this.look()).size();
+    this.say('swipe', element, `swipe ${way}`);
+    await this.shell('input', 'swipe', ...swipeLine(way, w, h).map(String), String(SWIPE_MS));
+    this.picture();
+  }
+
+  /** the phone's Back key */
+  protected async back(element = 'Back'): Promise<void> {
+    this.say('back', element, 'Back key');
+    await this.shell('input', 'keyevent', 'KEYCODE_BACK');
+    this.picture();
   }
 
   /** one `adb shell` command on the phone (Appium allows it: uiautomator2:adb_shell); plain words when the phone is gone */
@@ -131,14 +170,15 @@ export class PhoneActions {
    * step - a box and a tap mark); the step is said even when the element never shows, then fails in plain words. Not
    * shown within its wait = step help first (lookWithHelp), as a stuck web step
    */
-  private async sayAt(action: string, element: string, selector: string, seconds: number, value: ValueFields | Record<string, never> = {}): Promise<[number, number]> {
+  private async sayAt(action: string, element: string, selector: string, seconds: number,
+    value: ValueFields | Record<string, never> | ((s?: ScreenSnapshot) => ValueFields) = {}): Promise<[number, number]> {
     const stack = new Error().stack; // the screen's step that called, before the first wait
     const look = (n: number): Promise<ScreenSnapshot | undefined> =>
       lookPastQuestions((match, k) => this.lookUntil(match, k), (xy, seen) => this.allowQuestion(xy, seen), selector, n);
     const { screen: s, fail } = await lookWithHelp(look, this.aid,
       { screen: this.constructor.name, element, selector, action, seconds, stack });
     const at = s?.middle(selector);
-    this.say(action, element, selector, { ...value, ...(at ? s?.mark(selector) : {}) });
+    this.say(action, element, selector, { ...(typeof value === 'function' ? value(s) : value), ...(at ? s?.mark(selector) : {}) });
     if (!at) throw fail ?? new Error(notShownWords(element, seconds));
     return at;
   }
@@ -164,7 +204,7 @@ export class PhoneActions {
     if (!liveFrames.on()) return;
     const step = currentStep();
     if (PhoneFilm.current?.stepPicture(step)) return;
-    void phone.takeScreenshot().then((png) => liveFrames.add(Buffer.from(png, 'base64'), step, 'png', true), () => undefined);
+    void phone.takeScreenshot().then((png) => liveFrames.add(Buffer.from(png, 'base64'), step, 'png', true, true), () => undefined);
   }
 
   private say(action: string, element: string, selector: string, value: Record<string, unknown> = {}): void {

@@ -10,6 +10,7 @@ import { runSignIns } from '../signin/runSignIns';
 import { runSignInBook } from '../signin/runSignInBook';
 import { pickedBrowser } from '../web/browserChoice';
 import { startSharedBrowser } from '../web/sharedBrowser';
+import { blockBook } from './blockNeeds';
 import { checkBeforeRun } from './preRunApply';
 import { retryBook } from './retryBook';
 import { prepareRun } from './runParts';
@@ -40,7 +41,7 @@ export default async function runSetup(): Promise<() => Promise<void>> {
   const file = process.env.TROVA_SUITE_FILE?.trim();
   const plan = file ? parseSuite(fs.readFileSync(file, 'utf8')) : undefined;
   return prepareRun({
-    forgetFiles: () => { runSignIns.forget(); runSignInBook.forget(); retryBook.forget(); runStops.forget(); },
+    forgetFiles: () => { runSignIns.forget(); runSignInBook.forget(); retryBook.forget(); runStops.forget(); blockBook.forget(); },
     startBrowser: () => browserFor(plan),
     startPhoneServer: async () => (plan && needsPhone(plan) ? appiumSetup() : undefined),
     checkBeforeRun: async () => { if (plan) await checkBeforeRun(plan); }, // once, 10 s at most

@@ -9,8 +9,5 @@ export const By = {
   id: (id: string): string => `css=[id="${id}"]`,
 };
 
-/** the phone's locators (WebdriverIO takes an XPath as it is) */
-export const AppiumBy = {
-  xpath: (xpath: string): string => xpath,
-  accessibilityId: (id: string): string => `~${id}`,
-};
+/** the phone's locators live in src/phone/by.ts; kept here so screens written before still build */
+export { AppiumBy } from '../phone/by';

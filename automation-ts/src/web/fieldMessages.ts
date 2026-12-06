@@ -1,6 +1,7 @@
 import { Locator, Page } from '@playwright/test';
 import { locate } from './anyOf';
 import { settle } from './covers';
+import { waitFor } from '../core/dynamicWait';
 import { withoutClose } from './uiText';
 
 const LOOK_EVERY_MS = 250;
@@ -73,12 +74,8 @@ export async function fieldMessageShows(page: Page, field: string | undefined, e
   const found = field?.trim() ? fieldOf(page, field.trim()) : undefined;
   if (found && (await found.count().catch(() => 0)) > 0) await found.evaluate(leave).catch(() => undefined);
   const want = clean(expected);
-  const until = Date.now() + Math.max(1, seconds) * 1000;
   let last = '';
-  for (;;) {
-    last = await readNow(page, found);
-    if (last && (!want || clean(last).includes(want))) return last;
-    if (Date.now() >= until) return last;
-    await page.waitForTimeout(LOOK_EVERY_MS);
-  }
+  await waitFor(async () => (last = await readNow(page, found)) && (!want || clean(last).includes(want)),
+    { maxMs: Math.max(1, seconds) * 1000, everyMs: LOOK_EVERY_MS });
+  return last;
 }

@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { emit } from '../../report/liveEvents';
 import { causeWords, firstLine, HelpAnswer, readAnswer } from './helpAnswer';
+import { waitFor } from '../../core/dynamicWait';
 import { StuckAt } from './stuckAt';
 
 type Emit = (type: string, fields: Record<string, unknown>) => void;
@@ -30,13 +31,10 @@ export class RunnerHelp {
     const n = ++asked;
     const file = path.join(this.liveDir, `ai-help-${n}.json`);
     this.say('ai-help', { n, step: where.step, test: where.test, problem: firstLine(failed), ...fields });
-    for (const until = Date.now() + this.waitMs; Date.now() < until; await pause(this.pollMs)) {
-      const a = readAnswer(file);
-      if (!a) continue;
-      if (a.helped) this.said(a, where.step);
-      return a;
-    }
-    return { helped: false, did: '', why: 'AI help did not answer within 2 minutes' };
+    const a = await waitFor(() => readAnswer(file), { maxMs: this.waitMs, everyMs: this.pollMs });
+    if (!a) return { helped: false, did: '', why: 'AI help did not answer within 2 minutes' };
+    if (a.helped) this.said(a, where.step);
+    return a;
   }
 
   /** the run's step list says what the assistant did and why it was stuck */
@@ -44,8 +42,4 @@ export class RunnerHelp {
     const why = a.cause ? ` · cause: ${causeWords(a.cause)}${a.proof ? ` - ${a.proof}` : ''}` : '';
     this.say('step', { a: 'AI help', e: `AI helped: ${a.did || 'got past the stuck step'}${why}`, l: '', c: step });
   }
-}
-
-function pause(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
 }

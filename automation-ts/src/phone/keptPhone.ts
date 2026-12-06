@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { waitFor } from '../core/dynamicWait';
 
 /** the run's one phone session, kept between its phone blocks (each block runs in its own process) */
 export interface KeptPhone {
@@ -12,6 +13,10 @@ export interface KeptPhone {
   fresh?: boolean;
   /** false: opened early for a block that keeps the app's data, the app not started yet - that block starts it */
   appStarted?: boolean;
+  /** the login the last phone block ran as - the user the app holds; another user gets a clean app */
+  login?: string;
+  /** the block that used the session last - a later test of the same block starts clean */
+  block?: string;
 }
 
 /** the run of this process ("local" outside the platform) */
@@ -57,8 +62,7 @@ export class KeptPhoneFile {
 
   /** the run's kept session once no early opening is under way (waitMs at most for a mark left behind) */
   async loadWhenReady(runId: string, waitMs = 90_000, everyMs = 200): Promise<KeptPhone | undefined> {
-    const until = Date.now() + waitMs;
-    while (fs.existsSync(`${this.file(runId)}.pending`) && Date.now() < until) await new Promise((r) => setTimeout(r, everyMs));
+    await waitFor(() => !fs.existsSync(`${this.file(runId)}.pending`), { maxMs: waitMs, everyMs });
     return this.load(runId);
   }
 }

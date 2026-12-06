@@ -17,7 +17,7 @@ export class PhoneLists extends PhoneActions {
     if (!(await this.isPresent(list.search, seconds))) throw listFailed(`the ${element} list has a search`, 'this list has no search');
     const before = this.results(await this.look(), list);
     await this.type(list.search, seconds, value, element);
-    const clock: ListClock = { now: () => Date.now(), pause: (ms) => this.pause(ms) };
+    const clock: ListClock = { now: () => Date.now(), pause: (ms) => new Promise((r) => setTimeout(r, ms)) }; // afterSearch's look interval
     const result = await afterSearch(before, async () => this.results(await this.look(), list), seconds, clock);
     const first = 'found' in result ? firstResult(result.found, before, value, element) : undefined;
     if (first === undefined) throw listFailed(`the search for ${value} in ${element} gives a result`, 'why' in result ? result.why : 'no result');

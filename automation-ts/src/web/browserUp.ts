@@ -1,4 +1,5 @@
 import * as http from 'node:http';
+import { waitFor } from '../core/dynamicWait';
 
 /** one look at the browser's DevTools address on a connection of its own, closed right after (no kept-alive socket) */
 function answers(at: string): Promise<boolean> {
@@ -19,9 +20,6 @@ function answers(at: string): Promise<boolean> {
  * is ending: no more looks.
  */
 export async function browserUp(at: string, ms = 30_000, stopped: () => boolean = () => false): Promise<void> {
-  for (const until = Date.now() + ms; Date.now() < until && !stopped();) {
-    if (await answers(at)) return;
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  if ((await waitFor(async () => (stopped() ? 'stopped' : (await answers(at)) && 'up'), { maxMs: ms, everyMs: 100 })) === 'up') return;
   throw new Error(`The run's browser did not start within ${ms / 1000} s`);
 }

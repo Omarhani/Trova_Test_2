@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { waitFor } from '../core/dynamicWait';
 import { withoutClose } from './uiText';
 
 /** how often the check looks again while it waits for the action's message */
@@ -33,15 +34,12 @@ export function shownSinceAction(page: Page): string[] {
  */
 export async function messageAfterAction(page: Page, isIt: (text: string) => boolean, seconds: number,
                                          readNow: () => Promise<string>): Promise<string> {
-  const until = Date.now() + seconds * 1000;
   let now = '';
-  for (;;) {
+  const seen = await waitFor(async () => {
     const found = shownSinceAction(page).find(isIt);
-    if (found !== undefined) return found;
+    if (found !== undefined) return { found };
     now = withoutClose(await readNow().catch(() => ''));
-    if (now && isIt(now)) return now;
-    if (Date.now() >= until) break;
-    await page.waitForTimeout(LOOK_MS);
-  }
-  return shownSinceAction(page).at(-1) ?? now;
+    return now && isIt(now) && { found: now };
+  }, { maxMs: seconds * 1000, everyMs: LOOK_MS });
+  return seen ? seen.found : shownSinceAction(page).at(-1) ?? now;
 }

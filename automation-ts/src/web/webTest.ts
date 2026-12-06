@@ -11,6 +11,7 @@ import { openWhileAnswering } from './openWhileAnswering';
 import { joinSharedBrowser, sharedTab } from './sharedBrowser';
 import { openSignedInOn } from './signedInPage';
 import { watchFrozen } from './frozenPage';
+import { answerWithin } from '../core/dynamicWait';
 import { picturesAfterChecks, stepPictures } from './stepPictures';
 
 /**
@@ -48,7 +49,7 @@ export const webTest = trovaTest.extend<{ page: Page; refusedLogin: void }, { br
     await use(tab);
     stopWatch();
     stopPictures();
-    await Promise.race([stepPictures.done(tab), new Promise((r) => setTimeout(r, 5000))]); // the last step's picture first
+    await answerWithin(stepPictures.done(tab), 5000, undefined); // the last step's picture first
     await keepTestEnd(tab, (name, a) => testInfo.attach(name, a), testInfo.status !== testInfo.expectedStatus);
   },
 });

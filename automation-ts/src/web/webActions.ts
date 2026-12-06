@@ -14,6 +14,7 @@ import { doneOrMessage } from './browserMessages';
 import { ownBoxReady, passwordBox } from './ownBox';
 import { stepGuard } from './signin/signedOutStep';
 import { actionStarts, messageAfterAction } from './shownMessages';
+import { answerWithin, mustSee, waitFor } from '../core/dynamicWait';
 import { fieldMessageShows } from './fieldMessages';
 
 /** the least time the action itself gets once its element showed (it was found: only its own readiness is left) */
@@ -114,15 +115,10 @@ export class WebActions {
   /** the field's value once it shows expected (waits up to seconds); what it holds otherwise */
   protected async valueBecomes(selector: string, expected: string, seconds: number): Promise<string> {
     await this.visible(selector, seconds);
-    return this.at(selector).inputValue().then(async (v) => {
-      const until = Date.now() + seconds * 1000;
-      let value = v;
-      while (value !== expected && Date.now() < until) {
-        await this.page.waitForTimeout(250);
-        value = await this.at(selector).inputValue();
-      }
-      return value;
-    });
+    let value = '';
+    await waitFor(async () => (value = await this.at(selector).inputValue()) === expected,
+      { maxMs: seconds * 1000, everyMs: 250, lastingErrorFails: true });
+    return value;
   }
 
   /** a message box's own words once it shows (a close mark "×" left out, spaces made single); "" when none shows */
@@ -162,41 +158,33 @@ export class WebActions {
   /** the element's message once it reads expected (waits up to seconds); the last message seen, "" when none showed */
   protected async textBecomes(selector: string, expected: string, seconds: number): Promise<string> {
     const want = withoutClose(expected);
-    const until = Date.now() + seconds * 1000;
     let last = '';
-    do {
+    await waitFor(async () => {
       const found = this.all(selector).first();
       if ((await found.count()) > 0) last = withoutClose(await found.innerText().catch(() => last));
-      if (last === want) return last;
-      await this.page.waitForTimeout(250);
-    } while (Date.now() < until);
+      return last === want;
+    }, { maxMs: seconds * 1000, everyMs: 250, lastingErrorFails: true });
     return last;
   }
 
   /** true once every shown match is disabled (disabled or aria-disabled="true") within seconds; false when it stays enabled */
   protected async isDisabledWithin(selector: string, seconds: number): Promise<boolean> {
-    const until = Date.now() + seconds * 1000;
-    do {
+    return (await waitFor(async () => {
       const states = await this.all(selector).evaluateAll((all) => all
         .filter((e) => e.getClientRects().length > 0)
         .map((e) => (e as HTMLButtonElement).disabled === true || e.getAttribute('aria-disabled') === 'true'));
-      if (states.length > 0 && states.every(Boolean)) return true;
-      await this.page.waitForTimeout(250);
-    } while (Date.now() < until);
-    return false;
+      return states.length > 0 && states.every(Boolean);
+    }, { maxMs: seconds * 1000, everyMs: 250, lastingErrorFails: true })) === true;
   }
 
   /** true as soon as a shown match is enabled; false when none is within seconds */
   protected async isEnabledWithin(selector: string, seconds: number): Promise<boolean> {
-    const until = Date.now() + seconds * 1000;
-    do {
+    return (await waitFor(async () => {
       const states = await this.all(selector).evaluateAll((all) => all
         .filter((e) => e.getClientRects().length > 0)
         .map((e) => (e as HTMLButtonElement).disabled !== true && e.getAttribute('aria-disabled') !== 'true'));
-      if (states.some(Boolean)) return true;
-      await this.page.waitForTimeout(250);
-    } while (Date.now() < until);
-    return false;
+      return states.some(Boolean);
+    }, { maxMs: seconds * 1000, everyMs: 250, lastingErrorFails: true })) === true;
   }
 
   /** the number of matches once there is at least one (waits up to seconds); 0 when none came */
@@ -207,15 +195,14 @@ export class WebActions {
 
   /** the count once the list has settled: the same count on 3 looks in a row (0.5 s apart), at most seconds */
   protected async settledCount(selector: string, seconds: number): Promise<number> {
-    const until = Date.now() + seconds * 1000;
     let last = -1;
     let same = 0;
-    while (same < 3 && Date.now() < until) {
+    await waitFor(async () => {
       const now = await this.all(selector).count();
       same = now === last ? same + 1 : 0;
       last = now;
-      if (same < 3) await this.page.waitForTimeout(500);
-    }
+      return same >= 3;
+    }, { maxMs: seconds * 1000, everyMs: 500, lastingErrorFails: true });
     return Math.max(last, 0);
   }
 
@@ -236,11 +223,8 @@ export class WebActions {
     this.say(action, name, selector);
     await this.markFound(this.at(selector), action);
     await this.guarded(() => this.at(selector).click({ timeout: seconds * 1000 })).catch(() => this.at(selector).evaluate((e) => (e as HTMLElement).click()));
-    const until = Date.now() + seconds * 1000;
-    while (switchIsOn(await this.at(selector).evaluate(readSwitchFacts)) !== on) {
-      if (Date.now() > until) throw new Error(`The ${name} switch did not turn ${on ? 'on' : 'off'} within ${seconds} s`);
-      await this.page.waitForTimeout(250);
-    }
+    await mustSee(async () => switchIsOn(await this.at(selector).evaluate(readSwitchFacts)) === on,
+      { maxMs: seconds * 1000, everyMs: 250 }, `the ${name} switch turns ${on ? 'on' : 'off'}`, () => `it stayed ${on ? 'off' : 'on'} for ${seconds} s`);
     this.picture();
   }
 
@@ -305,7 +289,7 @@ export class WebActions {
   /** the shown element marked for the step's picture (nothing in a run without pictures) */
   protected async markFound(found: Locator, action: string): Promise<void> {
     if (!stepPictures.on()) return;
-    await Promise.race([stepPictures.done(this.page), new Promise((r) => setTimeout(r, 1000))]);
+    await answerWithin(stepPictures.done(this.page), 1000, undefined);
     await markStep(found, currentStep(), action);
   }
 

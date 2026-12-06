@@ -30,15 +30,15 @@ export class LiveFrames {
   }
 
   /** a picture of the step (jpg from the browser, png from the phone); a picture too soon after the last is left out -
-   *  unless every: a phone picture is taken after every step and check */
-  async add(picture: Buffer, step: number, kind: 'jpg' | 'png', every = false): Promise<boolean> {
+   *  unless every: a phone picture is taken after every step and check; phone = a picture of the phone */
+  async add(picture: Buffer, step: number, kind: 'jpg' | 'png', every = false, phone = false): Promise<boolean> {
     if (!this.dir || (!every && !this.due())) return false;
     this.last = this.now();
     await fs.promises.mkdir(this.dir, { recursive: true });
     this.n ??= this.highest();
     const name = `frame-${String(++this.n).padStart(6, '0')}.${kind}`;
     await fs.promises.writeFile(path.join(this.dir, name), picture);
-    this.say('frame', { f: name, step });
+    this.say('frame', phone ? { f: name, step, phone } : { f: name, step }); // KAN-377: a phone picture - the platform covers its secret boxes
     return true;
   }
 

@@ -1,3 +1,4 @@
+import { waitFor } from './dynamicWait';
 /**
  * Typing on a phone with real key presses (a value set
  * on a Flutter field never reached the app): plain Latin text without % goes with `input text` as real key presses; any
@@ -78,11 +79,10 @@ export async function typeText(shell: Shell, text: string, opts: { wait?: (ms: n
 async function switchTo(shell: Shell, wait: (ms: number) => Promise<void>): Promise<boolean> {
   await shell('ime', 'enable', UNICODE_IME);
   await shell('ime', 'set', UNICODE_IME);
-  for (let i = 0; i < 10; i++) {
-    if ((await keyboard(shell)) === UNICODE_IME) { await wait(300); return true; }
-    await wait(200);
-  }
-  return false;
+  if (!(await waitFor(async () => (await keyboard(shell)) === UNICODE_IME, { maxMs: 2000, everyMs: 200 }))) return false;
+  // kept on purpose: Android shows no readable sign that the new keyboard is bound to the field; the typed box is read back
+  await wait(300);
+  return true;
 }
 
 async function restore(shell: Shell, own: string): Promise<void> {

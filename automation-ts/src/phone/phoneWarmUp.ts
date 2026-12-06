@@ -1,5 +1,6 @@
 import type { KeptPhone } from './keptPhone';
 import type { SuitePlan } from '../run/suitePlan';
+import { phoneBlock, SpecText, specText } from './phoneBlocks';
 
 /** what the early opening stands on - the real phone in phoneWarmUpDeps, fakes in the unit tests */
 export interface WarmDeps {
@@ -18,9 +19,9 @@ export interface WarmDeps {
  * the phone is opened early only when an earlier block runs first (a phone block first opens it itself,
  * with no extra reset), with the first phone block's own choice of keeping the app's data.
  */
-export function warmUpPlan(plan: SuitePlan): { keepAppData: boolean } | undefined {
+export function warmUpPlan(plan: SuitePlan, read: SpecText = specText): { keepAppData: boolean } | undefined {
   if (/^\s*(off|no|false|0)\s*$/i.test(plan.params.openPhoneEarly ?? '')) return undefined; // the suite setting turns it off
-  const first = plan.blocks.findIndex((b) => b.groups.some((g) => /^mob/i.test(g)));
+  const first = plan.blocks.findIndex((b) => phoneBlock(b, read)); // a hybrid block too
   if (first <= 0) return undefined;
   return { keepAppData: plan.blocks[first].params.keepAppData === 'true' };
 }
