@@ -1,6 +1,7 @@
 import { afterSearch, CALM_MS, firstResult, listFailed, ListClock, oneLine, realOption, seenWords } from '../core/listSearch';
 import { typedValue } from '../report/typedValue';
 import { AppRequests } from './appRequests';
+import { mustSee, waitFor } from '../core/dynamicWait';
 import { WebForms } from './webForms';
 
 /** a list that is not a real select: the field that opens it, every option of the open list, its search box (none = the field itself) */
@@ -34,7 +35,7 @@ export class WebLists extends WebForms {
       if ('found' in result) result.found.forEach((t) => seen.add(t));
       if (!(await shows())) await this.type(list.search, seconds, '', element);
     }
-    if (!(await shows())) await this.lookThrough(list, want, seen);
+    if (!(await shows())) await this.lookThrough(list, want, seen, seconds);
     if (!(await shows())) throw listFailed(`${value} is in the ${element} list`, seenWords([...seen]));
     await this.chooseOption(list, want, seconds, element);
   }
@@ -64,29 +65,36 @@ export class WebLists extends WebForms {
     const until = from + Math.min(seconds, list.search ? OPEN_SECONDS : TYPED_SECONDS) * 1000;
     const calm = requests ? CALM_MS : 0; // a search needs the whole list as it was before it
     let last: string[] = [];
+    let now: string[] = [];
     let calmFrom = from;
-    for (;;) {
-      const now = await this.optionTexts(list);
+    // done once calm, or at the open limit (the loading limit while the app still answers)
+    await waitFor(async () => {
+      now = await this.optionTexts(list);
       const busy = requests?.busy() ?? false;
       if (busy || now.join('\n') !== last.join('\n')) calmFrom = Date.now();
-      else if (now.length > 0 && Date.now() - calmFrom >= calm) return now;
-      if (Date.now() >= (requests && (busy || now.length > 0) ? from + LOADING_SECONDS * 1000 : until)) return now;
+      else if (now.length > 0 && Date.now() - calmFrom >= calm) return true;
       last = now;
-      await this.page.waitForTimeout(200);
-    }
+      return Date.now() >= (requests && (busy || now.length > 0) ? from + LOADING_SECONDS * 1000 : until);
+    }, { maxMs: Math.max(until, from + LOADING_SECONDS * 1000) - from, everyMs: 200 });
+    return now;
   }
 
-  /** scrolls the list to its end (a list that loads or draws while scrolled) until want shows; every option seen is added */
-  private async lookThrough(list: ListParts, want: string, seen: Set<string>): Promise<void> {
-    for (let quiet = 0; quiet < 4;) {
+  /**
+   * scrolls the list to its end (a list that loads or draws while scrolled) until want shows, nothing new came on 4 looks
+   * or the step's time is over; every option seen is added
+   */
+  private async lookThrough(list: ListParts, want: string, seen: Set<string>, seconds: number): Promise<void> {
+    let quiet = 0;
+    await waitFor(async () => {
       const texts = await this.optionTexts(list);
       const size = seen.size;
       texts.forEach((t) => seen.add(t));
-      if (texts.includes(want)) return;
+      if (texts.includes(want)) return true;
       quiet = seen.size > size ? 0 : quiet + 1;
+      if (quiet >= 4) return true;
       await this.all(list.options).last().scrollIntoViewIfNeeded({ timeout: 1000 }).catch(() => undefined);
-      await this.page.waitForTimeout(250);
-    }
+      return false;
+    }, { maxMs: seconds * 1000, everyMs: 250 });
   }
 
   /** clicks the first option with this text and proves that the field shows it */
@@ -97,13 +105,9 @@ export class WebLists extends WebForms {
     this.say('select', element, list.field, typedValue(element, list.field, text));
     await this.markFound(option, 'select');
     await this.guarded(() => option.click({ timeout: seconds * 1000 }));
-    const until = Date.now() + seconds * 1000;
-    let shown = await this.fieldShows(list.field);
-    while (!shown.includes(text)) {
-      if (Date.now() > until) throw listFailed(`${element} shows ${text}`, shown ? `it shows ${shown}` : 'it shows nothing');
-      await this.page.waitForTimeout(200);
-      shown = await this.fieldShows(list.field);
-    }
+    let shown = '';
+    await mustSee(async () => (shown = await this.fieldShows(list.field)).includes(text), { maxMs: seconds * 1000, everyMs: 200 },
+      `${element} shows ${text}`, () => (shown ? `it shows ${shown}` : 'it shows nothing'));
     this.picture();
   }
 

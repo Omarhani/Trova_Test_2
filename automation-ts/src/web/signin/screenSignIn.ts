@@ -8,6 +8,7 @@ import { screenWayTold } from '../../records/signInLine';
 import { signInStepShown, typedWords } from './signInStepShown';
 import { dialogButton, family, findNow, midSignIn, pageSays, pickBox, signedInNow } from './signInPage';
 import { appName, refusalWords } from './signInRefusal';
+import { waitFor } from '../../core/dynamicWait';
 import { signOutSigns } from './signOutSigns';
 
 type Step = { fill?: string; field?: string; click?: string; wait?: number };
@@ -114,10 +115,8 @@ async function boxOrWay(page: Page, step: Step, selector: string, way: CodeWay):
  * box must be gone too (with no done sign a plain code box would look signed in)
  */
 async function inAfterCode(page: Page, done: string, start: string, box: string): Promise<boolean> {
-  for (const until = Date.now() + 3000; Date.now() < until; await page.waitForTimeout(300)) {
-    if ((await signedInNow(page, done, start)) === null && !(await stillThere(page, box))) return true;
-  }
-  return false;
+  return (await waitFor(async () => (await signedInNow(page, done, start)) === null && !(await stillThere(page, box)),
+    { maxMs: 3000, everyMs: 300 })) === true;
 }
 
 async function stillThere(page: Page, selector: string): Promise<boolean> {
@@ -152,9 +151,7 @@ async function heal(page: Page, step: Step, steps: Step[], at: number): Promise<
 
 /** a healed code box: its dialog's confirm button, pressed once it is there (3 s at most) */
 async function pressDialogButton(page: Page): Promise<void> {
-  for (const until = Date.now() + 3000; Date.now() < until; await page.waitForTimeout(200)) {
-    if (await dialogButton(page, true)) return;
-  }
+  await waitFor(() => dialogButton(page, true), { maxMs: 3000, everyMs: 200 });
 }
 
 /** a recipe step's mark for "no element known yet" ([data-trova-none], and the older tools' own name in it) */
@@ -174,9 +171,9 @@ async function said(page: Page, started: number): Promise<string> {
 /** a learned "wait" step: up to ms until the next box / button is there, or the page is signed in */
 async function waitForNext(page: Page, steps: Step[], at: number, ms: number, done: string, start: string): Promise<void> {
   const next = steps.slice(at + 1).map((s) => s.fill ?? s.click).find((s) => s);
-  for (const until = Date.now() + ms; Date.now() < until; await page.waitForTimeout(300)) {
+  await waitFor(async () => {
     const there = next ? await findNow(page, next, 0) : null;
-    if (there) { await there.dispose(); return; }
-    if ((await signedInNow(page, done, start)) === null) return;
-  }
+    if (there) { await there.dispose(); return true; }
+    return (await signedInNow(page, done, start)) === null;
+  }, { maxMs: ms, everyMs: 300 });
 }

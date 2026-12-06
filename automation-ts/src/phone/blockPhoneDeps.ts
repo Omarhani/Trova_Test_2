@@ -4,19 +4,22 @@ import { keptPhoneFile, runIdNow } from './keptPhone';
 import { BlockPhoneDeps, RunEndDeps } from './phoneForBlock';
 import { onPhone } from './phoneGone';
 import { freshApp, reopenApp } from './phoneReset';
+import { keyboardBackByAppium, keyboardBackOn, withKeyboardOff } from './phoneKeyboardSession';
 import { appiumAddress, attachPhone, openPhone, Phone } from './phoneSession';
 
-/** the real phone, Appium and the run's kept-session file behind phoneForBlock */
-export function blockPhoneDeps(): BlockPhoneDeps {
+/** the real phone, Appium and the run's kept-session file behind phoneForBlock; login and block: the test's own */
+export function blockPhoneDeps(login = '', block = ''): BlockPhoneDeps {
   const runId = runIdNow();
+  const keep = (phone: Phone, filmPort: number, user: string) => keptPhoneFile.save({
+    runId, sessionId: phone.sessionId, filmPort, capabilities: phone.capabilities as Record<string, unknown>, login: user, block,
+  });
   return {
     kept: () => keptPhoneFile.load(runId),
     attach: attachPhone,
-    open: openPhone,
+    open: async (filmPort, keepAppData) => withKeyboardOff(await openPhone(filmPort, keepAppData)), // KAN-243: no on-screen keyboard
     freePort,
-    save: (phone, filmPort) => keptPhoneFile.save({
-      runId, sessionId: phone.sessionId, filmPort, capabilities: phone.capabilities as Record<string, unknown>,
-    }),
+    save: (phone, filmPort) => keep(phone, filmPort, login),
+    keepNoUser: (phone, filmPort) => keep(phone, filmPort, ''),
     forget: () => keptPhoneFile.forget(runId),
     reset: async (phone, keepAppData) => {
       const call = (command: string, args: Record<string, unknown>) => onPhone(() => phone.execute(command, args));
@@ -27,7 +30,10 @@ export function blockPhoneDeps(): BlockPhoneDeps {
       const appId = testData.mobile().appPackage;
       await onPhone(() => phone.execute('mobile: activateApp', { appId }));
     },
-    end: (phone: Phone) => phone.deleteSession().catch(() => undefined),
+    end: async (phone: Phone) => {
+      await keyboardBackOn(phone); // the user's own keyboard back before the session ends
+      await phone.deleteSession().catch(() => undefined);
+    },
   };
 }
 
@@ -39,6 +45,7 @@ export function runEndDeps(): RunEndDeps {
     endKept: async (kept) => {
       const a = appiumAddress();
       const base = `http://${a.hostname}:${a.port}${a.path.replace(/\/$/, '')}`;
+      await keyboardBackByAppium(base, kept);
       await fetch(`${base}/session/${encodeURIComponent(kept.sessionId)}`, { method: 'DELETE', signal: AbortSignal.timeout(15_000) });
     },
     forget: () => keptPhoneFile.forget(runId),

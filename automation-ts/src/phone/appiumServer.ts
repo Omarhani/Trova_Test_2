@@ -1,5 +1,7 @@
 import * as path from 'node:path';
 import type { SuitePlan } from '../run/suitePlan';
+import { phoneBlock, SpecText, specText } from './phoneBlocks';
+import { waitFor } from '../core/dynamicWait';
 
 /** where Appium is: the node that runs it and its main file */
 export interface AppiumPlace {
@@ -18,10 +20,9 @@ export interface AppiumDeps {
 
 export const NOT_INSTALLED = 'Appium is not on this computer - install the phone tools in Trova (Devices) and run again';
 
-/** a suite with a phone spec or a block in the phone group (Mob) needs the phone server */
-export function needsPhone(plan: SuitePlan): boolean {
-  return plan.blocks.some((b) => b.groups.some((g) => /^mob/i.test(g))
-    || b.tests.some((t) => t.spec.replace(/\\/g, '/').replace(/^\.?\//, '').startsWith('tests/mobile/')));
+/** a suite with a phone block (the Mob group, a tests/mob spec, or a hybrid test that uses the phone) needs the phone server */
+export function needsPhone(plan: SuitePlan, read: SpecText = specText): boolean {
+  return plan.blocks.some((b) => phoneBlock(b, read));
 }
 
 /**
@@ -62,11 +63,7 @@ export async function ensureAppium(port: number, deps: AppiumDeps): Promise<(() 
   const place = deps.find();
   if (!place) throw new Error(NOT_INSTALLED);
   const stop = deps.start(place, appiumArgs(port));
-  const until = Date.now() + deps.waitMs;
-  while (Date.now() < until) {
-    if (await deps.listening(port)) return stop;
-    await new Promise((r) => setTimeout(r, 250));
-  }
+  if (await waitFor(() => deps.listening(port), { maxMs: deps.waitMs, everyMs: 250 })) return stop;
   stop();
   throw new Error(`Appium did not start within ${Math.round(deps.waitMs / 1000)} s - see target/appium.log`);
 }

@@ -2,6 +2,7 @@ import { Page } from '@playwright/test';
 import { signInStepShown, typedWords } from './signInStepShown';
 import { codeAsked, dialogButton, family, findNow, pickBox } from './signInPage';
 import { stepPictures } from '../stepPictures';
+import { waitFor } from '../../core/dynamicWait';
 import { keepCodesHidden } from './codeCover';
 
 type Step = { fill?: string; field?: string; click?: string; wait?: number };
@@ -64,9 +65,5 @@ export class CodeStep {
 
 /** the dialog's confirm button, pressed once it is there (3 s at most); its text or null */
 async function pressed(page: Page): Promise<string | null> {
-  for (const until = Date.now() + 3000; Date.now() < until; await page.waitForTimeout(200)) {
-    const text = await dialogButton(page, true);
-    if (text) return text;
-  }
-  return null;
+  return (await waitFor(() => dialogButton(page, true), { maxMs: 3000, everyMs: 200 })) ?? null;
 }

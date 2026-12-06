@@ -25,7 +25,7 @@ async function play(port: number, film: PhoneFilm, stop: AbortController): Promi
  */
 export function startFilm(port: number): () => void {
   if (!liveFrames.on()) return () => undefined;
-  const film = new PhoneFilm((jpeg, step, every) => liveFrames.add(jpeg, step, 'jpg', every));
+  const film = new PhoneFilm((jpeg, step, every) => liveFrames.add(jpeg, step, 'jpg', every, true));
   const stop = new AbortController();
   PhoneFilm.current = film;
   void play(port, film, stop);
