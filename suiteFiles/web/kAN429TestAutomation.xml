@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="KAN429 test automation">
+
+    <test name="Log in programmatically">
+        <parameter name="signedInAs" value="admin"/>
+        <classes><class name="ts:tests/api/signIn/logIn.spec.ts"><methods><include name="logInProgrammatically"/></methods></class></classes>
+    </test>
+
+    <test name="TC-30 - KAN429 test case 1 code sign-in">
+        <parameter name="signedInAs" value="admin"/>
+        <groups><run><include name="Web"/></run></groups>
+        <classes><class name="ts:tests/web/pendingRequests/PendingRequestsTests.spec.ts"><methods><include name="testKan429TestCase1CodeSignIn"/></methods></class></classes>
+    </test>
+</suite>
