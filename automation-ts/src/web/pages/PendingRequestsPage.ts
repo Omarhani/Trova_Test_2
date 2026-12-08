@@ -54,8 +54,8 @@ export class PendingRequestsPage extends BasePage {
   private readonly saveButton = By.xpath(`//${DRAWER}//button[${textIs(PendingRequestsTexts.save)}]`);
   private readonly toastMessage = By.cssSelector('#toast-container .toast-message, mat-snack-bar-container, [role="alert"]');
   private readonly confirmMessage = By.xpath("//*[@role='dialog' or @role='alertdialog']//*[@id='swal2-title' or self::h2]");
-  // the confirm box's button: not a list row's own buttons
-  private readonly okButton = By.xpath(`//button[${textIs(PendingRequestsTexts.ok)}][not(ancestor::article or ancestor::tr)]`);
+  // the confirm box's own button (its words differ by screen: موافق / حذف), only inside the box - never a row's or the page's Delete
+  private readonly okButton = By.xpath(`(//*[@role='dialog' or @role='alertdialog' or contains(@class,'swal2-popup')][not(self::mat-dialog-container)]//button[${textIs(PendingRequestsTexts.ok)}])[1]`);
 
   private readonly closeFormButton = By.xpath(`//${DRAWER}//button[i[contains(@class,'ri-close-line')] or ${textIs(PendingRequestsTexts.cancel)}]`);
   // a table row on the older screen, a card per request on the newer one
