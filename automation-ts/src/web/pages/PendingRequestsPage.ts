@@ -3,6 +3,26 @@ import { attrIs, textIs, xpathLiteral } from '../xpathText';
 import { FIRST_DEPARTMENT, PendingRequestsTexts } from '../texts/PendingRequestsTexts';
 import { BasePage } from './base/BasePage';
 
+/** the Add / Edit employee drawer */
+const DRAWER = "*[self::mat-dialog-container or @role='dialog']";
+/** a request's card on the newer screen */
+const ROW = "*[self::article or @role='article']";
+/** an element's text in lower case, so upper and lower case read as the same */
+const LOWER = "translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
+
+/** the element's text starts with any of the texts (a tab also shows its count) */
+function startsWith(texts: readonly string[]): string {
+  return texts.map((t) => `starts-with(normalize-space(),${xpathLiteral(t)})`).join(' or ');
+}
+
+/** an input known by its placeholder, aria-label or label in any of the texts (a required field adds " *") */
+function fieldNamed(texts: readonly string[]): string {
+  return texts.map((t) => {
+    const text = xpathLiteral(t);
+    return `@placeholder=${text} or starts-with(normalize-space(@aria-label),${text}) or @id=//label[starts-with(normalize-space(),${text})]/@for`;
+  }).join(' or ');
+}
+
 /** What a new employee is saved with on the Add employee drawer */
 export interface NewEmployee {
   firstName: string;
@@ -16,49 +36,66 @@ export interface NewEmployee {
 /** Registration Requests (طلبات التسجيل) - /pending-requests, with its Add / Edit employee drawer and delete confirm box */
 export class PendingRequestsPage extends BasePage {
   // --- Locators ---
-  private readonly pageHeading = By.xpath(`//h1[contains(normalize-space(),'طلبات التسجيل')]`);
-  private readonly addEmployeeButton = By.xpath(`//button[${textIs(PendingRequestsTexts.addEmployee)}]`);
-  private readonly incompleteTab = By.xpath(`//*[@role='tablist']//button[starts-with(normalize-space(),'غير مستكمل')]`);
+  // the page's title: a heading, or the top bar's title on the newer screen
+  private readonly pageHeading = By.xpath(`//*[self::h1 or self::strong][${textIs(PendingRequestsTexts.title)}]`);
+  private readonly addEmployeeButton = By.xpath(`//button[${textIs(PendingRequestsTexts.addEmployee)}][not(@role='tab')]`);
+  private readonly incompleteTab = By.xpath(`//*[@role='tablist']//*[self::button or @role='tab'][${startsWith(PendingRequestsTexts.incompleteTab)}]`);
   private readonly searchInput = By.xpath(`//input[${attrIs('placeholder', PendingRequestsTexts.search)}]`);
-  private readonly drawer = By.xpath("//mat-dialog-container");
-  private readonly firstNameInput = By.xpath("//mat-dialog-container//input[@formcontrolname='FirstName']");
-  private readonly lastNameInput = By.xpath("//mat-dialog-container//input[@formcontrolname='LastName']");
-  private readonly userNameInput = By.xpath("//mat-dialog-container//input[@formcontrolname='UserName']");
-  private readonly jobNumberInput = By.xpath("//mat-dialog-container//input[@formcontrolname='JobNumber']");
-  private readonly jobTitleInput = By.xpath("//mat-dialog-container//input[@formcontrolname='JobTitle']");
-  private readonly departmentList = By.xpath("//mat-dialog-container//mat-select[@formcontrolname='DepartementId']");
-  // the list's first option is its own search box - the first real department comes after it
-  private readonly firstDepartmentOption = By.xpath("(//mat-option[@role='option' and not(contains(@class,'contains-mat-select-search'))])[1]");
-  private readonly saveButton = By.xpath(`//mat-dialog-container//button[${textIs(PendingRequestsTexts.save)}]`);
+  private readonly drawer = By.xpath(`//${DRAWER}`);
+  private readonly firstNameInput = By.xpath(`//${DRAWER}//input[@formcontrolname='FirstName' or ${fieldNamed(PendingRequestsTexts.firstName)}]`);
+  private readonly lastNameInput = By.xpath(`//${DRAWER}//input[@formcontrolname='LastName' or ${fieldNamed(PendingRequestsTexts.lastName)}]`);
+  private readonly userNameInput = By.xpath(`//${DRAWER}//input[@formcontrolname='UserName' or ${fieldNamed(PendingRequestsTexts.userName)}]`);
+  private readonly jobNumberInput = By.xpath(`//${DRAWER}//input[@formcontrolname='JobNumber' or ${fieldNamed(PendingRequestsTexts.jobNumber)}]`);
+  private readonly jobTitleInput = By.xpath(`//${DRAWER}//input[@formcontrolname='JobTitle' or ${fieldNamed(PendingRequestsTexts.jobTitle)}]`);
+  // a list on the older screen, a button showing the chosen department on the newer one
+  private readonly departmentList = By.xpath(`//${DRAWER}//mat-select[@formcontrolname='DepartementId'] | //${DRAWER}//*[self::button or @role='button' or @role='combobox'][${textIs(PendingRequestsTexts.department)}]`);
+  // the list's first option may be its own search box - the first real department comes after it
+  private readonly firstDepartmentOption = By.xpath("(//*[self::mat-option or @role='option'][not(contains(@class,'contains-mat-select-search'))])[1]");
+  private readonly saveButton = By.xpath(`//${DRAWER}//button[${textIs(PendingRequestsTexts.save)}]`);
   private readonly toastMessage = By.cssSelector('#toast-container .toast-message, mat-snack-bar-container, [role="alert"]');
-  private readonly confirmMessage = By.xpath("//*[@role='dialog']//h2[@id='swal2-title']");
-  private readonly okButton = By.xpath(`//*[@role='dialog']//button[${textIs(PendingRequestsTexts.ok)}]`);
+  private readonly confirmMessage = By.xpath("//*[@role='dialog' or @role='alertdialog']//*[@id='swal2-title' or self::h2]");
+  // the confirm box's own button (its words differ by screen: موافق / حذف), only inside the box - never a row's or the page's Delete
+  private readonly okButton = By.xpath(`(//*[@role='dialog' or @role='alertdialog' or contains(@class,'swal2-popup')][not(self::mat-dialog-container)]//button[${textIs(PendingRequestsTexts.ok)}])[1]`);
 
-  private readonly closeFormButton = By.xpath("//mat-dialog-container//button[i[contains(@class,'ri-close-line')]]");
-  private readonly anyRow = By.xpath('//table//tbody//tr');
+  private readonly closeFormButton = By.xpath(`//${DRAWER}//button[i[contains(@class,'ri-close-line')] or ${textIs(PendingRequestsTexts.cancel)}]`);
+  // a table row on the older screen, a card per request on the newer one
+  private readonly anyRow = By.xpath(`//table//tbody//tr | //${ROW}`);
 
   /** the option with this name, upper and lower case read as the same */
   private departmentOption(name: string): string {
-    const lower = "translate(normalize-space(),'ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz')";
-    return By.xpath(`//mat-option[@role='option'][${lower}=${xpathLiteral(name.trim().toLowerCase())}]`);
+    return By.xpath(`//*[self::mat-option or @role='option'][${LOWER}=${xpathLiteral(name.trim().toLowerCase())}]`);
   }
 
-  /** the cell under a column header in the row showing this user name */
-  private cellOf(userName: string, header: readonly string[]): string {
+  /** the cell under a column header (table) in the row showing this user name, or the row's own text that reads expected (cards) */
+  private cellOf(userName: string, header: readonly string[], expected: string): string {
     const column = `count(//table//thead//th[${textIs(header)}]/preceding-sibling::th)+1`;
-    return By.xpath(`//table//tbody//tr[td[normalize-space()=${xpathLiteral(userName)}]]/*[position()=${column}]`);
+    const tableCell = `//table//tbody//tr[td[normalize-space()=${xpathLiteral(userName)}]]/*[position()=${column}]`;
+    const cardText = `//${ROW}[.//*[normalize-space()=${xpathLiteral(userName)}]]//*[not(*)][${LOWER}=${xpathLiteral(expected.trim().toLowerCase())}]`;
+    return By.xpath(`${tableCell} | ${cardText}`);
+  }
+
+  /** the row (table) or card showing this user name */
+  private rowXpath(userName: string): string {
+    const name = xpathLiteral(userName);
+    return `//table//tbody//tr[td[normalize-space()=${name}]] | //${ROW}[.//*[normalize-space()=${name}]]`;
   }
 
   private rowOf(userName: string): string {
-    return By.xpath(`//table//tbody//tr[td[normalize-space()=${xpathLiteral(userName)}]]`);
+    return By.xpath(this.rowXpath(userName));
   }
 
   private editButtonOf(userName: string): string {
-    return By.xpath(`//tr[td[normalize-space()=${xpathLiteral(userName)}]]//button[app-icon[@iconname='edit']]`);
+    return By.xpath(this.rowButton(userName, 'edit', PendingRequestsTexts.editEmployee));
   }
 
   private deleteButtonOf(userName: string): string {
-    return By.xpath(`//tr[td[normalize-space()=${xpathLiteral(userName)}]]//button[app-icon[@iconname='delete']]`);
+    return By.xpath(this.rowButton(userName, 'delete', PendingRequestsTexts.deleteEmployee));
+  }
+
+  /** a row's icon button: its icon name (older screen) or its label (newer screen) */
+  private rowButton(userName: string, icon: string, label: readonly string[]): string {
+    const button = `//*[self::button or @role='button'][app-icon[@iconname='${icon}'] or ${attrIs('aria-label', label)} or ${attrIs('title', label)}]`;
+    return this.rowXpath(userName).split(' | ').map((row) => `${row}${button}`).join(' | ');
   }
 
   // --- Page actions ---
@@ -139,16 +176,17 @@ export class PendingRequestsPage extends BasePage {
 
   /** the name the list shows for this user name, once it reads expected (the last one seen otherwise) */
   async nameBecomes(userName: string, expected: string): Promise<string> {
-    return this.textBecomes(this.cellOf(userName, PendingRequestsTexts.nameColumn), expected, 15);
+    return this.textBecomes(this.cellOf(userName, PendingRequestsTexts.nameColumn, expected), expected, 15);
   }
 
   async jobNumberBecomes(userName: string, expected: string): Promise<string> {
-    return this.textBecomes(this.cellOf(userName, PendingRequestsTexts.jobNumberColumn), expected, 15);
+    return this.textBecomes(this.cellOf(userName, PendingRequestsTexts.jobNumberColumn, expected), expected, 15);
   }
 
-  /** the department the list shows for this user name */
-  async departmentOf(userName: string): Promise<string> {
-    return this.textOf(this.cellOf(userName, PendingRequestsTexts.departmentColumn), 15);
+  /** the department the list shows for this user name, once it reads expected in any case (the last one seen otherwise) */
+  async departmentBecomes(userName: string, expected: string): Promise<string> {
+    const shown = await this.textBecomes(this.cellOf(userName, PendingRequestsTexts.departmentColumn, expected), expected, 15);
+    return shown.toLowerCase() === expected.toLowerCase() ? expected : shown;
   }
 
   /** the open form's first name, once it reads expected (what it holds otherwise) */

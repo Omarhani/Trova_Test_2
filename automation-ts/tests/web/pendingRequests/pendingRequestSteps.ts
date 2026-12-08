@@ -40,7 +40,7 @@ export async function readAddedRow(requests: PendingRequestsPage, employee: NewE
     rows: await requests.rowCountBecomes(employee.userName, 1),
     name: await requests.nameBecomes(employee.userName, fullName(employee.firstName, employee.lastName)),
     jobNumber: await requests.jobNumberBecomes(employee.userName, employee.jobNumber),
-    department: await requests.departmentOf(employee.userName),
+    department: await requests.departmentBecomes(employee.userName, employee.department),
   };
 }
 
