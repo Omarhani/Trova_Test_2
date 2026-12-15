@@ -5,9 +5,14 @@ import { By } from "../by";
 export class SignInElements {
   // التالي button
   // Kept this name because your code uses it; its readable name is altalyButton
+  // Not seen lately
   static readonly button = By.xpath("//*[self::button or @role='button'][normalize-space()='التالي' or @aria-label='التالي' or @value='التالي']");
 
   // رمز الحساب field
   // Kept this name because your code uses it; its readable name is rmzAlhsabField
+  // Not seen lately
   static readonly field = By.xpath("//*[self::input or self::textarea or @role='textbox'][@aria-label='رمز الحساب' or @placeholder='رمز الحساب' or @id=//label[normalize-space()='رمز الحساب']/@for]");
+
+  // كلمة السر
+  static readonly klmaAlsrText = By.xpath("//*[text()[contains(normalize-space(), 'كلمة السر')]]");
 }
