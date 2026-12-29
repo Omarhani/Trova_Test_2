@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="Overtime request - mobile">
+    <parameter name="trova.level" value="E2E"/>
+
+    <test name="Log in programmatically">
+        <parameter name="signedInAs" value="Super admin"/>
+        <classes><class name="ts:tests/api/signIn/logIn.spec.ts"><methods><include name="logInProgrammatically"/></methods></class></classes>
+    </test>
+
+    <test name="TC-43 - Turn the setting on, open the mobile app as an employee, then turn it off and open the app again">
+        <parameter name="signedInAs" value="Super admin"/>
+        <parameter name="overtime_account" value="Auto_OverTime"/>
+        <parameter name="settings_saved_message" value="تم حفظ معلومات الحساب بنجاح"/>
+        <groups><run><include name="Web"/></run></groups>
+        <classes><class name="ts:tests/web/overtimeRequest/OvertimeRequestTests.spec.ts"><methods><include name="testTurnTheSettingOnOpenTheMobileAppAsAnEmployeeThenTurnItOffAndOpenTheAppAgain"/></methods></class></classes>
+    </test>
+</suite>
