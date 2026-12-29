@@ -4,11 +4,15 @@ import type { FullConfig, Reporter, Suite, TestCase, TestResult } from '@playwri
 import { foundTest, missingLines, notFound } from '../run/missingTests';
 import { blockBook, BlockBook } from '../run/blockNeeds';
 import { retryBook } from '../run/retryBook';
+import { newBrowserNext } from '../run/chainTries';
+import { hiddenValues } from '../run/hiddenValues';
 import { parseSuite } from '../run/suitePlan';
+import { startNewBrowser } from '../web/sharedBrowser';
 import { CaseTries, TryDecisions } from './caseTries';
-import { maskErrorContexts } from './errorContextMask';
+import { loginSecrets, maskErrorContexts } from './errorContextMask';
 import { sayFailureFacts } from './failureFacts';
 import { liveLine, testType } from './liveEvents';
+import { ownWords } from './ownScreenCall';
 import { planBlocks } from './runPlan';
 import { trapBlock } from './trapBlock';
 
@@ -67,32 +71,35 @@ export default class LiveReporter implements Reporter {
     if (!this.tries.begins(test.id, result.retry)) return;
     const block = test.parent.project()?.name ?? '';
     const meta = test.parent.project()?.metadata as { groups?: string[]; params?: Record<string, string> } | undefined;
+    if (newBrowserNext(meta?.params)) startNewBrowser();
     const trap = trapBlock(meta?.params) ? { trap: true } : {}; // a trap is never looked at, helped or treated
     this.emit('test', { n: ++this.n, name: test.title, block, type: testType(meta?.groups ?? []), ...trap });
   }
 
   onTestEnd(test: TestCase, result: TestResult): void {
+    hiddenValues.clean(result); // first: all below and the result file read it
     const skip = test.annotations.find((a) => a.type === 'skip')?.description
       ?? result.annotations.find((a) => a.type === 'skip')?.description;
-    maskErrorContexts(result.attachments); // no typed password left in the page snapshot on this computer
+    forgetLiveLines(result); // the result file of this computer keeps what a test printed, never the screen's own lines
+    maskErrorContexts(result.attachments, () => [...loginSecrets(), ...hiddenValues.texts()]); // no typed password left in the page snapshot on this computer
     const out = this.tries.ends(test.id, {
       status: result.status, errors: result.errors.map((e) => e.message ?? e.value ?? ''), skipReason: skip,
       annotations: [...test.annotations, ...result.annotations], retry: result.retry, retries: test.retries,
     });
     if (!out.end && !out.note) return; // the kept first try: its second process only stepped aside
     sayFailureFacts(test.title, result, this.print); // into the run's console
-    if (out.note) this.emit('note', { text: out.note });
+    if (out.note) this.emit('note', { text: ownWords(out.note) });
     if (!out.end) return;
-    this.emit('end', { status: out.end.status, msg: out.end.msg, ms: result.duration, retry: result.retry });
+    this.emit('end', { status: out.end.status, msg: ownWords(out.end.msg), ms: result.duration, retry: result.retry });
     this.blocks.ended(test.parent.project()?.name ?? '', test.id, out.end.status); // a block that needs this one reads it
   }
 
   onStdOut(chunk: string | Buffer): void {
-    process.stdout.write(chunk);
+    process.stdout.write(hiddenValues.hideLines(chunk));
   }
 
   onStdErr(chunk: string | Buffer): void {
-    process.stderr.write(chunk);
+    process.stderr.write(hiddenValues.hideLines(chunk));
   }
 
   printsToStdio(): boolean {
@@ -102,6 +109,12 @@ export default class LiveReporter implements Reporter {
   private emit(type: string, fields: Record<string, unknown>): void {
     this.print(liveLine({ t: type, ...fields }));
   }
+}
+
+/** the live lines were said already; the other reporters keep only the test's own words */
+function forgetLiveLines(result: TestResult): void {
+  const said = result.stdout ?? [];
+  said.forEach((chunk, i) => { said[i] = String(chunk).replace(/^.*@@live .*(?:\r?\n|$)/gm, ''); });
 }
 
 function textOf(file: string): string | null {

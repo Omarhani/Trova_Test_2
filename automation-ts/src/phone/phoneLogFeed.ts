@@ -1,3 +1,4 @@
+import { seenAnswer } from '../records/seenAnswer';
 import { callEvent, CallFacts, wantedCall } from '../report/networkEvents';
 import { CallLogReader } from './callLogReader';
 import { DioLog } from './dioLog';
@@ -85,6 +86,7 @@ export class PhoneLogFeed {
       if (!wantedCall('xhr', call.url, call.method || 'GET')) continue;
       this.calls++;
       this.src.emit('call', callEvent(call));
+      if (call.response && call.status >= 200 && call.status < 300) seenAnswer(call, call.url, call.request ?? '', call.response, false);
     }
   }
 }

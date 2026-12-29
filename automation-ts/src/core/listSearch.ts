@@ -1,3 +1,7 @@
+import { oneLine, plain } from './plainWords';
+
+export { oneLine, plain };
+
 /** what a list shows once a value was searched in it: its results, no result, or a list that never changed */
 export type ListResult = { found: string[] } | { why: 'no result' | 'the list did not change after the search' };
 
@@ -27,17 +31,10 @@ export interface ListClock {
   busy?(): boolean;
 }
 
-/** a list's own text with single spaces */
-export const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
-
 export const realOption = (text: string): boolean => !NOT_AN_OPTION.test(oneLine(text));
 
 const same = (a: string[], b: string[]): boolean => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** one form of a text: lower case, the Arabic letters writers mix up read as one, no vowel marks, Arabic digits as 0-9 */
-const plain = (t: string): string => oneLine(t.normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u064B-\u065F\u0670\u0640]/g, '')
-  .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
-  .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))).toLowerCase();
 const wordsOf = (t: string): string[] => plain(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/^ال(?=\p{L}{2})/u, ''));
 const keptStart = (t: string): string => (EVERY.exec(t) ?? ADDS.exec(t) ?? NEW.exec(t) ?? [''])[0];
 

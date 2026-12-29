@@ -18,7 +18,8 @@ import { phoneFreeOrBlocked } from './phoneFree';
 import { waitForEarlyPhone } from './phoneWarmUpDeps';
 import { phoneSeen, sayDevice } from '../report/deviceSeen';
 import { announcePhone } from './phoneAnnounce';
-import { keepForBlock, ownLogin, testOutcome, TestOutcome } from './phoneKeepsApp';
+import { phoneHolds } from './phoneHolds';
+import { endFor, keepForBlock, ownLogin, testOutcome, TestOutcome } from './phoneKeepsApp';
 
 /**
  * The phone test base: the run's one phone session, kept from block to block (a new session took 9-20 s)
@@ -36,11 +37,12 @@ export const phoneTest = trovaTest.extend<{ phone: Phone }>({
     if (stopped) blockedSkip(testInfo, 'setup', stopped);
     await waitForEarlyPhone(); // the run's phone may be opening while the earlier blocks ran
     const params = blockParams(testInfo);
-    const login = ownLogin(params); // only the block's own signedInAs - none = a sign-up / first-run case
+    const login = ownLogin(params); // only the block's own phoneSignedInAs or signedInAs - none = a sign-up / first-run case
     const deps = blockPhoneDeps(login, testInfo.project.name);
     const kept = deps.kept();
     await phoneFreeOrBlocked(testInfo, kept?.sessionId); // held by something else: 2 min at most, then BLOCKED
     const keep = keepForBlock(params, kept, login, testInfo.project.name); // a later block of the same user stays signed in
+    phoneHolds.set(keep ? login : '');
     const { phone, filmPort } = await phoneForBlock(keep, deps);
     sayDevice(phoneSeen(phone.capabilities as Record<string, unknown>)); // the run shows the phone it used
     announcePhone(phone); // the platform's step help works on this same phone session when a step gets stuck
@@ -56,7 +58,7 @@ export const phoneTest = trovaTest.extend<{ phone: Phone }>({
       await stopLog();
       stopPictures();
       stopFilm();
-      await afterBlock(phone, outcome, filmPort, deps);
+      await afterBlock(phone, endFor(outcome, params, phoneHolds.get()), filmPort, deps);
     }
   },
 });

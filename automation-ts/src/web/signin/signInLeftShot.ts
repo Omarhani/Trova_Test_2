@@ -4,7 +4,7 @@ import { Kept, keptOf } from './signInKept';
 import { READ_MS } from './signInScripts';
 
 /**
- * KAN-252: "what the browser kept as the page left its sign-in page" was read from outside the page, after the page had
+ * "what the browser kept as the page left its sign-in page" was read from outside the page, after the page had
  * moved on - on a busy computer the read landed after the app wrote a theme or a language, and that write counted as a
  * kept sign-in. The page now notes, itself and at once, what it keeps each time its address changes (and as each new
  * page starts); the proof reads the note of the address it left to. Values stay in the page and come out only by the

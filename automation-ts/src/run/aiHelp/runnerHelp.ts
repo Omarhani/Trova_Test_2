@@ -1,5 +1,6 @@
 import * as path from 'node:path';
 import { emit } from '../../report/liveEvents';
+import { ownWords } from '../../report/ownScreenCall';
 import { causeWords, firstLine, HelpAnswer, readAnswer } from './helpAnswer';
 import { waitFor } from '../../core/dynamicWait';
 import { StuckAt } from './stuckAt';
@@ -30,7 +31,7 @@ export class RunnerHelp {
     if (!this.liveDir) return null;
     const n = ++asked;
     const file = path.join(this.liveDir, `ai-help-${n}.json`);
-    this.say('ai-help', { n, step: where.step, test: where.test, problem: firstLine(failed), ...fields });
+    this.say('ai-help', { n, step: where.step, test: where.test, problem: ownWords(firstLine(failed)), ...fields });
     const a = await waitFor(() => readAnswer(file), { maxMs: this.waitMs, everyMs: this.pollMs });
     if (!a) return { helped: false, did: '', why: 'AI help did not answer within 2 minutes' };
     if (a.helped) this.said(a, where.step);

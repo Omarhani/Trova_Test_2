@@ -53,3 +53,23 @@ const LOOK_EVERY_MS = 150;
 export async function lockGoneWithin(locked: () => Promise<boolean>, ms: number, every = LOOK_EVERY_MS): Promise<boolean> {
   return (await waitFor(async () => !(await locked()), { maxMs: ms, everyMs: every, lastingErrorFails: true })) === true;
 }
+
+/** a phone's lock code is never typed - a code lock is "Could not check", never a red Failed */
+export const STILL_LOCKED = 'Could not check - unlock the phone';
+
+/**
+ * the set-up before step 1 - a phone asleep or behind a swipe lock is woken and the
+ * lock put away (as Appium does), then leftover system pop-ups are closed. A code lock stops the run (STILL_LOCKED).
+ * shell: `adb [-s udid] shell <args>`. null = ready.
+ */
+export async function wakeAndClear(shell: (args: string[]) => Promise<string>, waitMs = 2_000, every = LOOK_EVERY_MS): Promise<string | null> {
+  const dump = async (): Promise<string> => shell(['dumpsys', 'window']).catch(() => '');
+  const first = await dump();
+  if (lockedIn(first) || /mAwake=false/.test(first)) {
+    await shell(['input', 'keyevent', 'KEYCODE_WAKEUP']).catch(() => '');
+    await shell(['wm', 'dismiss-keyguard']).catch(() => '');
+    if (!(await lockGoneWithin(async () => lockedIn(await dump()), waitMs, every))) return STILL_LOCKED;
+  }
+  await shell(['am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS']).catch(() => '');
+  return null;
+}

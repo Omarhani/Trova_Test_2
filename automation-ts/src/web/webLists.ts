@@ -2,7 +2,7 @@ import { afterSearch, CALM_MS, firstResult, listFailed, ListClock, oneLine, real
 import { typedValue } from '../report/typedValue';
 import { AppRequests } from './appRequests';
 import { mustSee, waitFor } from '../core/dynamicWait';
-import { WebForms } from './webForms';
+import { WebRows } from './webRows';
 
 /** a list that is not a real select: the field that opens it, every option of the open list, its search box (none = the field itself) */
 export interface ListParts {
@@ -23,7 +23,7 @@ const TYPED_SECONDS = 2;
  * "Search and select first" = the first result of searching the value, whatever its text. Both prove that the field shows
  * the chosen option.
  */
-export class WebLists extends WebForms {
+export class WebLists extends WebRows {
   /** Select: the option whose text is exactly value; the options seen when it is not in the list */
   protected async selectInList(list: ListParts, value: string, seconds: number, element = list.field): Promise<void> {
     const want = oneLine(value);

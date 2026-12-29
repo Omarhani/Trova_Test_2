@@ -1,6 +1,11 @@
 import { ConsoleMessage, Page, Request } from '@playwright/test';
+import { clockOf, dated, noteAnswer } from '../records/createdBefore';
+import { seenAnswer } from '../records/seenAnswer';
+import { makesRecord } from '../report/apiStep';
 import { emit } from '../report/liveEvents';
+import { maskLogText } from '../report/logMask';
 import { CallFacts, callEvent, openEvent, wantedCall } from '../report/networkEvents';
+import { leftRecord } from '../run/leftRecord';
 import { pageMessageOf } from './pageMessages';
 import { signOutSigns } from './signin/signOutSigns';
 
@@ -11,7 +16,7 @@ const LEVEL: Record<string, string> = { error: 'error', warning: 'warning', info
 function consoleLine(level: string, text: string): void {
   if (pageMessageOf(text) !== undefined) return; // a message the page showed - told by pageMessages, not a console line
   const line = text.replace(/[\r\n]+/g, ' ');
-  emit('console', { level, text: line.length <= 1000 ? line : `${line.slice(0, 1000)}...` });
+  emit('console', { level, text: maskLogText(line.slice(0, 1000)) + (line.length <= 1000 ? '' : '...') });
 }
 
 /** what the browser saw of one call; its bodies only for JSON or text answers */
@@ -22,8 +27,17 @@ async function factsOf(request: Request, sent: number, error = ''): Promise<Call
   const text = response && !isPage && (mime.includes('json') || mime.startsWith('text/')) ? await response.text().catch(() => undefined) : undefined;
   const timing = request.timing();
   const ms = timing.responseEnd > 0 ? timing.responseEnd : Date.now() - sent;
-  return { method: request.method(), url: request.url(), sent, status: response?.status() ?? 0, ms,
-    request: isPage ? undefined : request.postData() ?? undefined, response: text, error };
+  return dated<CallFacts>({ method: request.method(), url: request.url(), sent, status: response?.status() ?? 0, ms,
+    request: isPage ? undefined : request.postData() ?? undefined, response: text, error }, response?.headers().date);
+}
+
+/** tells the block's book which call the app took (a project's own older leftRecord.ts does not ask for it), and if the page's add gave an older record */
+function tookCall(c: CallFacts): void {
+  (leftRecord as { called?(method: string, url: string, status: number): void }).called?.(c.method, c.url, c.status);
+  if (c.status < 200 || c.status >= 300 || !c.response) return;
+  const post = c.method === 'POST', makes = makesRecord(c.method, c.url);
+  if (post && makes) noteAnswer(c, c.url, c.request ?? '', c.response, false);
+  seenAnswer(c, c.url, c.request ?? '', c.response, post && !makes);
 }
 
 /**
@@ -41,7 +55,7 @@ export function watchNetwork(page: Page): void {
     const sent = sentAt.get(r);
     if (sent === undefined) return;
     sentAt.delete(r);
-    void factsOf(r, sent, error).then((c) => (signOutSigns.note(c.status, c.response), c)).then((c) => emit(r.resourceType() === 'document' ? 'open' : 'call', r.resourceType() === 'document' ? openEvent(c) : callEvent(c)), () => undefined);
+    void factsOf(r, sent, error).then((c) => (signOutSigns.note(c.status, c.response), tookCall(c), c)).then((c) => emit(r.resourceType() === 'document' ? 'open' : 'call', r.resourceType() === 'document' ? openEvent(c) : { ...callEvent(c), ...clockOf(c) }), () => undefined);
   };
   page.on('requestfinished', (r) => done(r));
   page.on('requestfailed', (r) => done(r, r.failure()?.errorText ?? 'no answer'));

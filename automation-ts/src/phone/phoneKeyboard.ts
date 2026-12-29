@@ -6,7 +6,7 @@ import { waitFor } from '../core/dynamicWait';
  * The phone's on-screen keyboard is off while the run uses the phone (Appium Settings' empty keyboard, the one Appium's
  * hideKeyboard uses) and the user's own keyboard comes back after. The user's keyboard is written down per phone first,
  * so a run that died leaves it noted: the next session on that phone keeps it and puts it back at its end. A phone
- * without Appium Settings, with no keyboard set, or already kept off by Trova's computer stays as it is.
+ * without Appium Settings, with no keyboard set, or already kept off by the computer that runs the tests stays as it is.
  */
 export const EMPTY_IME = 'io.appium.settings/.EmptyIME';
 const APPIUM = 'io.appium.settings/';
@@ -33,7 +33,7 @@ export async function keyboardOff(shell: KeyboardShell, note: KeyboardNote): Pro
   if (look.length < 3 || !lines(look[2]).includes(EMPTY_IME)) return false; // no Appium Settings: as it was
   const current = lastLine(look[0]);
   const kept = note.read();
-  const own = appium(current) ? kept?.ime : current; // Appium's in use and nothing noted: Trova's computer holds it
+  const own = appium(current) ? kept?.ime : current; // Appium's in use and nothing noted: the computer that runs the tests holds it
   if (!own || own === 'null') return false;
   note.write(own, kept ? kept.emptyWasOn : lines(look[1]).includes(EMPTY_IME));
   const answer = await shell('ime', 'enable', EMPTY_IME, ';', 'ime', 'set', EMPTY_IME, ';', ...CURRENT);
@@ -61,6 +61,27 @@ async function fallBack(shell: KeyboardShell, note: KeyboardNote, noted: string,
   if (other && lastLine(await shell('ime', 'enable', other, ';', 'ime', 'set', other, ';', ...disable, ...CURRENT)) !== other) return false;
   note.forget();
   return true;
+}
+
+/** the keyboard shows on the phone now (its window is up and shows its keys) */
+async function keyboardShown(shell: KeyboardShell): Promise<boolean> {
+  const out = String(await shell('dumpsys', 'input_method'));
+  if (!/\bmInputShown=true\b/.test(out)) return false;
+  const view = /\bmIsInputViewShown=(\w+)/.exec(out);
+  return !view || view[1] === 'true';
+}
+
+/**
+ * after typing the keyboard goes away when it is still up (a phone without Appium Settings keeps the user's own):
+ * Escape, one more try when it stays - never Back, which leaves the screen in many apps. Never fails the step.
+ */
+export async function keyboardDown(shell: KeyboardShell): Promise<void> {
+  const TRIES = 2;
+  for (let i = 0; i < TRIES; i++) {
+    if (!(await keyboardShown(shell))) return;
+    await shell('input', 'keyevent', '111');
+    if (await waitFor(async () => !(await keyboardShown(shell)), { maxMs: 1000, everyMs: 200 })) return;
+  }
 }
 
 /** the note of one phone in the project's target folder */

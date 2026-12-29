@@ -10,7 +10,7 @@ import { waitFor } from '../../core/dynamicWait';
 import { onPage, SHELL } from './signInScripts';
 
 /**
- * KAN-171: a sign-in made on the screen already shows the app signed in - opening the app a second time only to prove it
+ * a sign-in made on the screen already shows the app signed in - opening the app a second time only to prove it
  * cost a whole second load. Proved in place by the same rules; anything unclear before the watch
  * opens the app as before. A refused call or the sign-in page seen while it is watched is that reason at once.
  */

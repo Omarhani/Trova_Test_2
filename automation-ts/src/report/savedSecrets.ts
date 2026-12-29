@@ -1,3 +1,4 @@
+import { hiddenValues } from '../run/hiddenValues';
 import { asObject, asText, section } from '../run/runDataFile';
 
 /**
@@ -31,11 +32,31 @@ export function savedSecretValues(read: (name: string) => Record<string, unknown
   return [...out];
 }
 
+const plainName = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+/**
+ * May the value of a login's field be shown as typed? true = surely: the run's file lists the field as plain and no hidden
+ * field of that login has the same value; false = a login's field that stays hidden; undefined = not a login's value.
+ */
+export function plainLoginValue(field: string, value: string, login?: string, read: (name: string) => Record<string, unknown> = section): boolean | undefined {
+  const listed = read('plainFields');
+  let answer: boolean | undefined;
+  for (const [name, saved] of Object.entries(read('logins'))) {
+    const marks = listed[name];
+    if (!Array.isArray(marks) || (login !== undefined && name.toLowerCase() !== login.trim().toLowerCase())) continue;
+    const same = Object.entries(asObject(saved as never)).filter(([, v]) => asText(v as never) === value).map(([k]) => k);
+    if (!same.some((k) => plainName(field).includes(plainName(k)))) continue;
+    if (same.some((k) => !marks.includes(k))) return false;
+    answer = true;
+  }
+  return answer;
+}
+
 /** a value typed on the phone: a whole saved secret, or one more character of one typed one box at a time */
 export class SecretTyping {
   private row = '';
 
-  constructor(private readonly values: () => string[] = savedSecretValues) {}
+  constructor(private readonly values: () => string[] = () => [...savedSecretValues(), ...hiddenValues.texts()]) {}
 
   isSecret(value: string): boolean {
     const all = this.values();

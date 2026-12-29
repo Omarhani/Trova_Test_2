@@ -27,9 +27,9 @@ const FORMS: [How, (attr: string) => string][] = [
 ];
 
 /**
- * KAN-135: a phone locator as the screen reader asks it - the resource id (with or without its package), the
+ * a phone locator as the screen reader asks it - the resource id (with or without its package), the
  * description, the text and the tooltip, each equal, contained or at the start, joined by "or"; an accessibility id
- * ("~Save", AppiumBy.accessibilityId) is the description. So the locators Trova learned on a phone (AppiumBy.id,
+ * ("~Save", AppiumBy.accessibilityId) is the description. So the locators read from a phone (AppiumBy.id,
  * accessibilityId, //*[@text='a' or @content-desc='b']) work as they are. A locator with none of these fails, never guessed.
  */
 export function readLocator(selector: string): (n: LocatedNode) => boolean {

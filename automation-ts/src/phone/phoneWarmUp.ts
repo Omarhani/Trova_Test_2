@@ -1,5 +1,6 @@
 import type { KeptPhone } from './keptPhone';
 import type { SuitePlan } from '../run/suitePlan';
+import { namesSide } from '../run/sideLogin';
 import { phoneBlock, SpecText, specText } from './phoneBlocks';
 
 /** what the early opening stands on - the real phone in phoneWarmUpDeps, fakes in the unit tests */
@@ -23,7 +24,8 @@ export function warmUpPlan(plan: SuitePlan, read: SpecText = specText): { keepAp
   if (/^\s*(off|no|false|0)\s*$/i.test(plan.params.openPhoneEarly ?? '')) return undefined; // the suite setting turns it off
   const first = plan.blocks.findIndex((b) => phoneBlock(b, read)); // a hybrid block too
   if (first <= 0) return undefined;
-  return { keepAppData: plan.blocks[first].params.keepAppData === 'true' };
+  const { params } = plan.blocks[first];
+  return { keepAppData: params.keepAppData === 'true' && !namesSide('phone', params) }; // who used the phone before is not known
 }
 
 /**

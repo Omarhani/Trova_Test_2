@@ -16,7 +16,7 @@ const OLDER_RUNNER_NAME = 'FIA_CREDENTIALS_FILE';
 
 export const REFUSAL = 'Run this suite from Trova - it gives each run its logins and test data';
 
-let cached: JsonObject | undefined;
+let cached: { file: string; data: JsonObject } | undefined;
 
 /** the project folder: the parent of automation-ts */
 export function projectRoot(): string {
@@ -29,13 +29,13 @@ export function runDataPath(env: NodeJS.ProcessEnv = process.env): string {
   return given ? given : path.join(projectRoot(), 'data', 'credentials.json');
 }
 
-/** the whole file, read once per process; a missing file stops the run in plain words */
+/** the whole file, read once per process and file (a process given another file reads that one); a missing file stops the run in plain words */
 export function runData(): JsonObject {
-  if (cached) return cached;
   const file = runDataPath();
+  if (cached?.file === file) return cached.data;
   if (!fs.existsSync(file)) throw new Error(REFUSAL);
-  cached = parseObject(fs.readFileSync(file, 'utf8'));
-  return cached;
+  cached = { file, data: parseObject(fs.readFileSync(file, 'utf8')) };
+  return cached.data;
 }
 
 /** one part of the file ("logins", "testData", "signInApi" ...); {} when it is not there */

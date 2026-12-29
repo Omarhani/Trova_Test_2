@@ -73,12 +73,16 @@ export class CaseTries {
   }
 }
 
+/** a save of the case was stopped: what came after it is no answer of the app, so its status does not count */
+const stoppedSave = (a: Attempt): boolean => a.annotations.some((n) => n.type === KIND_NOTE && n.description === 'language');
+
 function setUpKind(a: Attempt): boolean {
-  return a.status !== 'skipped' && kindOf(a.errors[0] ?? '').kind === 'setup';
+  return !stoppedSave(a) && a.status !== 'skipped' && kindOf(a.errors[0] ?? '').kind === 'setup';
 }
 
 /** the try's own result: pass, FAILED (the app's answer was wrong), BLOCKED (could not run fairly) or a plain skip */
 function verdict(a: Attempt): End {
+  if (stoppedSave(a)) return { status: 'blocked', msg: cap(a.skipReason ?? '') };
   if (a.status === 'passed') return { status: 'pass', msg: '' };
   if (a.status === 'skipped') {
     const why = cap(a.skipReason ?? '');

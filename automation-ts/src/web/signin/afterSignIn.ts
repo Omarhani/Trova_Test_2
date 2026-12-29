@@ -39,7 +39,7 @@ export function watchAfterSignIn(page: Page): AfterSignIn {
       left = false;
       signInUrl = page.url();
       end();
-    } else if (onSignIn && !left) { left = true; const from = signInUrl, to = page.url(); landed = noted.then(() => keptAsItLeft(page, from, to)).catch(() => undefined); } // KAN-252: noted by the page as it left
+    } else if (onSignIn && !left) { left = true; const from = signInUrl, to = page.url(); landed = noted.then(() => keptAsItLeft(page, from, to)).catch(() => undefined); } // noted by the page as it left
   };
   const started = (r: Request): void => {
     look();

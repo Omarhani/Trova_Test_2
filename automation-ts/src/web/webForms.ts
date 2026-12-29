@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { typedValue } from '../report/typedValue';
+import { dotsForHidden } from './hiddenBox';
 import { passwordBox } from './ownBox';
 import { attachmentPath } from './attachments';
 import { browserMessage, watchBrowserMessages } from './browserMessages';
@@ -76,6 +77,7 @@ export class WebForms extends WebClicks {
     this.say('type', element, selector, typedValue(element, selector, text, await passwordBox(found, 1000)));
     await this.markFound(found, 'type');
     await this.guarded(async () => {
+      await dotsForHidden(found, text, 5_000);
       await found.fill('');
       await found.click();
       await found.pressSequentially(text, { delay: delayMs });

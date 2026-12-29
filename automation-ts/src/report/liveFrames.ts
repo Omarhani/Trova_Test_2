@@ -38,7 +38,7 @@ export class LiveFrames {
     this.n ??= this.highest();
     const name = `frame-${String(++this.n).padStart(6, '0')}.${kind}`;
     await fs.promises.writeFile(path.join(this.dir, name), picture);
-    this.say('frame', phone ? { f: name, step, phone } : { f: name, step }); // KAN-377: a phone picture - the platform covers its secret boxes
+    this.say('frame', phone ? { f: name, step, phone } : { f: name, step }); // a phone picture - the platform covers its secret boxes
     return true;
   }
 

@@ -1,6 +1,6 @@
 import { Bounds } from '../core/checkTap';
 import { FieldState } from '../core/fieldKeys';
-import { oneLine } from '../core/listSearch';
+import { oneLine } from '../core/plainWords';
 import { elements } from './pageTree';
 import { readLocator } from './phoneLocator';
 
@@ -17,6 +17,12 @@ export interface ScreenNode {
   tip: string;
   /** a password box: its text is never read */
   password: boolean;
+  /** the grey words an empty box shows (an emptied box may show them as its text) */
+  hint?: string;
+  /** the element scrolls (a list) - pull to refresh drags the list, never a row's own box */
+  scrollable?: boolean;
+  /** the app that shows it - the phone's notification list is com.android.systemui */
+  pkg?: string;
 }
 
 /**
@@ -32,7 +38,7 @@ export class ScreenSnapshot {
     for (const get of elements(xml)) {
       const b = (get('bounds').match(/-?\d+/g) ?? []).map(Number);
       nodes.push({ id: get('resource-id').replace(/^.*:id\//, ''), desc: get('content-desc'), text: get('text'), cls: get('class'),
-                   checkable: get('checkable') === 'true', checked: get('checked') === 'true', tip: get('tooltip-text'), password: get('password') === 'true',
+                   checkable: get('checkable') === 'true', checked: get('checked') === 'true', tip: get('tooltip-text'), password: get('password') === 'true', hint: get('hint'), scrollable: get('scrollable') === 'true', pkg: get('package'),
                    bounds: [b[0] ?? 0, b[1] ?? 0, b[2] ?? 0, b[3] ?? 0] });
     }
     return new ScreenSnapshot(nodes);
@@ -65,12 +71,38 @@ export class ScreenSnapshot {
   }
 
   /** the text box of a field (the element itself, or the text box inside it); undefined when it is not on the screen */
-  field(selector: string): FieldState | undefined {
+  field(selector: string): (FieldState & { hint?: string }) | undefined {
     const n = this.find(selector);
     if (!n) return undefined;
     const inside = (b: Bounds): boolean => b[0] >= n.bounds[0] && b[1] >= n.bounds[1] && b[2] <= n.bounds[2] && b[3] <= n.bounds[3];
     const box = /EditText/.test(n.cls) ? n : this.nodes.find((x) => /EditText/.test(x.cls) && inside(x.bounds));
-    return box ? { text: box.text, password: box.password } : undefined;
+    return box ? { text: box.text, password: box.password, hint: box.hint } : undefined;
+  }
+
+  /** the box of the list that scrolls at the element - the element itself, else the smallest scrolling element around it */
+  scrollArea(selector: string): Bounds | undefined {
+    const n = this.find(selector);
+    if (!n) return undefined;
+    const around = (b: Bounds): boolean => b[0] <= n.bounds[0] && b[1] <= n.bounds[1] && b[2] >= n.bounds[2] && b[3] >= n.bounds[3];
+    const area = (b: Bounds): number => (b[2] - b[0]) * (b[3] - b[1]);
+    const list = n.scrollable ? n : this.nodes.filter((x) => x.scrollable && around(x.bounds)).sort((a, b) => area(a.bounds) - area(b.bounds))[0];
+    return list?.bounds;
+  }
+
+  /** the first row inside the box (its words and place); a drag that changes it scrolled the list */
+  firstRow(box: Bounds): string {
+    const inside = (b: Bounds): boolean => b[0] >= box[0] && b[1] >= box[1] && b[2] <= box[2] && b[3] <= box[3];
+    const n = this.nodes.filter((x) => (x.text || x.desc || x.id) && inside(x.bounds)).sort((a, b) => a.bounds[1] - b.bounds[1])[0];
+    return n ? `${n.text}|${n.desc}|${n.id}@${n.bounds.join(',')}` : '';
+  }
+
+  /** the switch or box's state (the element, or the switch inside it); undefined when none is on the screen */
+  checked(selector: string): boolean | undefined {
+    const n = this.find(selector);
+    if (!n) return undefined;
+    const inside = (b: Bounds): boolean => b[0] >= n.bounds[0] && b[1] >= n.bounds[1] && b[2] <= n.bounds[2] && b[3] <= n.bounds[3];
+    const box = n.checkable ? n : this.nodes.find((x) => x.checkable && inside(x.bounds));
+    return box ? box.checked : undefined;
   }
 
   /** the tickable boxes whose id starts with prefix, top to bottom */

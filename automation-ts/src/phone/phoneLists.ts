@@ -1,5 +1,5 @@
 import { afterSearch, firstResult, listFailed, ListClock, oneLine, realOption } from '../core/listSearch';
-import { PhoneActions } from './phoneActions';
+import { PhoneRows } from './phoneRows';
 import { ScreenSnapshot } from './screenSnapshot';
 
 /** a list on the phone: the field that opens it, its search box, the locator every result has */
@@ -10,7 +10,7 @@ export interface PhoneList {
 }
 
 /** "Search and select first" on the phone: the first result of searching the value, whatever its text; the field must show it after */
-export class PhoneLists extends PhoneActions {
+export class PhoneLists extends PhoneRows {
   protected async searchAndSelectFirst(list: PhoneList, value: string, seconds: number, element: string): Promise<string> {
     const there = (await this.look()).has(list.search);
     if (!there) await this.tap(list.field, seconds, element);

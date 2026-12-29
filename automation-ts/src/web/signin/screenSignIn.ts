@@ -70,8 +70,9 @@ async function runSteps(page: Page, url: string, login: string, recipe: JsonObje
     el ??= await findNow(page, now, 2000);
     if (step.click !== undefined) { await clickStep(page, now, el); signInStepShown(page, 'click', { e: plain(now) }); continue; }
     if (family(step.field) === 'otp') await keepCodesHidden(page, el); // a saved code step - covered before typing (pictures, video)
-    await typeStep(page, now, el, valueOf(fields, login, step.field ?? ''));
-    signInStepShown(page, 'type', typedWords(step.field ?? ''));
+    const value = valueOf(fields, login, step.field ?? '');
+    const hidden = await typeStep(page, now, el, value);
+    signInStepShown(page, 'type', typedWords(step.field ?? '', { login, value, hidden }));
     if (family(step.field) === 'otp' && i < steps.length - 1 && await inAfterCode(page, done, start, now)) break; // the app signed in by itself after the code
     if (fix === 'submit') await pressDialogButton(page);
   }

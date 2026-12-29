@@ -16,7 +16,7 @@ export function blockPhoneDeps(login = '', block = ''): BlockPhoneDeps {
   return {
     kept: () => keptPhoneFile.load(runId),
     attach: attachPhone,
-    open: async (filmPort, keepAppData) => withKeyboardOff(await openPhone(filmPort, keepAppData)), // KAN-243: no on-screen keyboard
+    open: async (filmPort, keepAppData) => withKeyboardOff(await openPhone(filmPort, keepAppData)), // no on-screen keyboard
     freePort,
     save: (phone, filmPort) => keep(phone, filmPort, login),
     keepNoUser: (phone, filmPort) => keep(phone, filmPort, ''),

@@ -1,6 +1,6 @@
 import * as path from 'node:path';
 import type { KeptPhone } from './keptPhone';
-import { keyboardBack, keyboardNote, keyboardOff, KeyboardShell } from './phoneKeyboard';
+import { keyboardBack, keyboardDown, keyboardNote, keyboardOff, KeyboardShell } from './phoneKeyboard';
 import type { Phone } from './phoneSession';
 
 /** the phone keyboard (phoneKeyboard) around the run's phone sessions: off when one opens, back when one ends */
@@ -21,7 +21,7 @@ function shellOf(phone: Phone): KeyboardShell {
 /** a session's keyboard switch still going (by session id): only its end waits for it */
 const switching = new Map<string, Promise<unknown>>();
 
-/** inside a Trova run Trova's computer already turned the keyboard off for the whole run */
+/** inside a platform run, the computer that runs the tests already turned the keyboard off for the whole run */
 const inTrovaRun = (): boolean => Boolean(process.env.TROVA_RUN_ID?.trim());
 
 async function switched(sessionId: string): Promise<void> {
@@ -52,4 +52,10 @@ export async function keyboardBackByAppium(base: string, kept: KeptPhone): Promi
   };
   await switched(kept.sessionId);
   await keyboardBack(shell, noteOf(kept.capabilities)).catch(() => false);
+}
+
+/** after typing the keyboard goes away - no phone call when this session switched it off (no keyboard can be up) */
+export async function keyboardDownOn(phone: Phone, shell: KeyboardShell): Promise<void> {
+  if (await switching.get(phone.sessionId)) return;
+  await keyboardDown(shell);
 }
