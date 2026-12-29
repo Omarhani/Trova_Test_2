@@ -3,7 +3,23 @@
 import { By } from "../by";
 
 export class DashboardElements {
+  // الحسابات button
+  static readonly alhsabatButton = By.xpath("//a[normalize-space()='الحسابات' or @aria-label='الحسابات']");
+
+  // المغادرات
+  // Not seen lately (last seen 2026-12-10)
+  static readonly almghadratText = By.xpath("//*[text()[contains(normalize-space(), 'المغادرات')]]");
+
+  // إعدادات الحساب button
+  static readonly iadadatAlhsabButton = By.xpath("//*[self::button or @role='button'][normalize-space()='إعدادات الحساب' or @aria-label='إعدادات الحساب' or @value='إعدادات الحساب']");
+
   // طلبات التسجيل link
-  // Kept this name because your code uses it; its readable name is tlbatAltsjylLink
   static readonly link = By.xpath("//a[normalize-space()='طلبات التسجيل' or @aria-label='طلبات التسجيل']");
+
+  // Registration Requests link
+  // Not seen lately (last seen 2026-12-04)
+  static readonly registrationRequestsLink = By.xpath("//a[normalize-space()='Registration Requests' or @aria-label='Registration Requests']");
+
+  // التبديل إلى V1 button
+  static readonly v1Button = By.xpath("//*[self::button or @role='button'][normalize-space()='التبديل إلى V1' or @aria-label='التبديل إلى V1' or @value='التبديل إلى V1']");
 }
