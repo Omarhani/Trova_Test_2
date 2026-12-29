@@ -13,5 +13,6 @@ import { checkTrue } from '../../../src/report/checks';
 test('logInProgrammatically', async () => {
   const login = runLogin(param('signedInAs', ''));
   const result = await signIn(login, 'web');
+  // Check changed: the sign-in is proven by the token the app gives back for this login, not by a screen
   checkTrue(signInDoneLine(login, signedInOnScreen(login)), result.token.trim() !== '', 'the app gave no token');
 });

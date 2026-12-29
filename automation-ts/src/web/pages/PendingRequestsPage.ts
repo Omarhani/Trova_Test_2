@@ -58,7 +58,14 @@ export class PendingRequestsPage extends BasePage {
   }
 
   private deleteButtonOf(userName: string): string {
-    return By.xpath(`//tr[td[normalize-space()=${xpathLiteral(userName)}]]//button[app-icon[@iconname='delete']]`);
+    return By.xpath(this.rowButton(userName, 'delete', PendingRequestsTexts.deleteEmployee));
+  }
+
+  /** a row's icon button: its icon name (older screen) or its label (newer screen) */
+  private rowButton(userName: string, icon: string, label: readonly string[]): string {
+    const name = xpathLiteral(userName);
+    const button = `//*[self::button or @role='button'][app-icon[@iconname='${icon}'] or ${attrIs('aria-label', label)} or ${attrIs('title', label)}]`;
+    return `//table//tbody//tr[td[normalize-space()=${name}]]${button} | //${ROW}[.//*[normalize-space()=${name}]]${button}`;
   }
 
   // --- Page actions ---
@@ -158,6 +165,24 @@ export class PendingRequestsPage extends BasePage {
 
   async jobTitleInForm(expected: string): Promise<string> {
     return this.valueBecomes(this.jobTitleInput, expected, 10);
+  }
+
+  /** the first name saved for this user name, read in its Edit form */
+  savedFirstName(userName: string, expected: string): Promise<string> {
+    return this.savedIn(userName, this.firstNameInput, expected);
+  }
+
+  /** the job title saved for this user name, read in its Edit form */
+  savedJobTitle(userName: string, expected: string): Promise<string> {
+    return this.savedIn(userName, this.jobTitleInput, expected);
+  }
+
+  /** opens the Edit form of this user name, reads the field once it reads expected, closes the form */
+  private async savedIn(userName: string, field: string, expected: string): Promise<string> {
+    await this.openEditEmployee(userName);
+    const value = await this.valueBecomes(field, expected, 10);
+    await this.closeForm();
+    return value;
   }
 
   async closeForm(): Promise<void> {
