@@ -10,15 +10,20 @@ const POPUP_SECONDS = 3;
 
 /** the kinds of permission Android asks for, as a tester says them; anything else is "permission" */
 const KINDS: [RegExp, string][] = [
-  [/location/i, 'location'],
-  [/notification/i, 'notifications'],
-  [/camera|pictures|record video/i, 'camera'],
-  [/microphone|record audio/i, 'microphone'],
-  [/contacts/i, 'contacts'],
-  [/photos|media|files|storage/i, 'photos and files'],
-  [/calendar/i, 'calendar'],
-  [/nearby|bluetooth/i, 'nearby devices'],
-  [/phone calls/i, 'phone calls'],
+  [/location|موقع/i, 'location'],
+  [/notification|إشعار|اشعار/i, 'notifications'],
+  [/camera|pictures|record video|كاميرا|التقاط صور/i, 'camera'],
+  [/microphone|record audio|ميكروفون|تسجيل الصوت/i, 'microphone'],
+  [/contacts|جهات الاتصال/i, 'contacts'],
+  [/photos|media|files|storage|صور|وسائط|ملفات|مساحة التخزين/i, 'photos and files'],
+  [/calendar|تقويم/i, 'calendar'],
+  [/nearby|bluetooth|بلوتوث|الأجهزة القريبة/i, 'nearby devices'],
+  [/call logs?|call history|سجل المكالمات/i, 'call history'],
+  [/phone calls|المكالمات/i, 'phone calls'],
+  [/\bsms\b|text messages?|الرسائل القصيرة|رسائل sms/i, 'text messages'],
+  [/physical activit|النشاط البدني/i, 'physical activity'],
+  [/music|موسيقى/i, 'music'],
+  [/\bsensors?\b|heart rate|مستشعر/i, 'body sensors'],
 ];
 
 /**
@@ -39,18 +44,20 @@ export function popupKind(words: string): string {
   return KINDS.find(([re]) => re.test(words))?.[1] ?? 'permission';
 }
 
-/** the question's own words on this screen ("Allow the app to access this device's location?"), or '' */
+/** the question's own words on this screen without the app's name, which may be a kind itself ("Allow Calendar to ..."), or '' */
 export function questionWords(s: ScreenSnapshot): string {
   const message = s.nodes.find((n) => /permission_message/.test(n.id));
-  return message ? message.text || message.desc : '';
+  return (message ? message.text || message.desc : '').replace(/^\s*allow\s.+?\sto\s/i, '').replace(/^.*?السماح\s+ل.*?\s(?=ب)/, '');
 }
 
 /**
  * The run's warning (never a failure): the pop-up appeared and the platform allowed it, or it did not appear and its step was
  * skipped. The platform's run page shows it with "Handle it every time" and "Report a bug".
+ * answer 'closed' = a known pop-up (rate / update the app) was closed by code; the step's fold says it, no warning.
  */
-export function popupNote(popup: string, appeared: boolean, element = '', answer: 'allowed' | 'denied' = 'allowed'): void {
-  emit('popup', { popup, appeared, answer, n: currentStep(), e: element });
+export function popupNote(popup: string, appeared: boolean, element = '', answer: 'allowed' | 'denied' | 'closed' = 'allowed',
+                          n = currentStep()): void {
+  emit('popup', { popup, appeared, answer, n, e: element });
 }
 
 /** how the step answers the question: its deny button = denied, any other = allowed */

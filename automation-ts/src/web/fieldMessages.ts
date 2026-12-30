@@ -1,6 +1,8 @@
 import { Locator, Page } from '@playwright/test';
 import { locate } from './anyOf';
 import { settle } from './covers';
+import { waitFor } from '../core/dynamicWait';
+import { wordsIn } from '../core/sameWords';
 import { withoutClose } from './uiText';
 
 const LOOK_EVERY_MS = 250;
@@ -66,19 +68,16 @@ async function readNow(page: Page, field: Locator | undefined): Promise<string> 
  * An expected error / validation message, read by waiting: fieldMessageShows(page, <field>, 'Required', 10). The field
  * (its locator or its label; undefined = anywhere on the page) is left first, then the message in its own error / hint
  * area is waited for until it holds expected (spaces and a trailing dot ignored; '' = any message). Gives back that
- * message, else the last one seen ("" = none) - for an Expected / Actual check.
+ * message, else the last one seen ("" = none) - for an Expected / Actual check. its = the same message in the app's other language.
  */
-export async function fieldMessageShows(page: Page, field: string | undefined, expected: string, seconds = 10): Promise<string> {
+export async function fieldMessageShows(page: Page, field: string | undefined, expected: string, seconds = 10,
+  its: (message: string) => boolean = () => false): Promise<string> {
   await settle(page, Math.max(1, seconds) * 1000);
   const found = field?.trim() ? fieldOf(page, field.trim()) : undefined;
   if (found && (await found.count().catch(() => 0)) > 0) await found.evaluate(leave).catch(() => undefined);
-  const want = clean(expected);
-  const until = Date.now() + Math.max(1, seconds) * 1000;
+  const want = clean(expected), holds = wordsIn(want);
   let last = '';
-  for (;;) {
-    last = await readNow(page, found);
-    if (last && (!want || clean(last).includes(want))) return last;
-    if (Date.now() >= until) return last;
-    await page.waitForTimeout(LOOK_EVERY_MS);
-  }
+  await waitFor(async () => (last = await readNow(page, found)) && (!want || holds(clean(last)) || its(last)),
+    { maxMs: Math.max(1, seconds) * 1000, everyMs: LOOK_EVERY_MS });
+  return last;
 }

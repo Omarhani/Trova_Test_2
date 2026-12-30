@@ -1,6 +1,7 @@
 import { errors, Page } from '@playwright/test';
 import { AiHelpAsk, HelpAnswer, StuckAt, stuckWhere } from './aiHelpAsk';
-import { SignInProblem } from '../../report/failureKind';
+import { SignInProblem, SlowAnswer } from '../../report/failureKind';
+import { languageStopped, NOT_CHECKED } from './languageGuard';
 import { notPast, stillStuck } from '../../run/aiHelp/helpVerdict';
 import { testTitle } from '../../run/aiHelp/stuckAt';
 
@@ -84,6 +85,7 @@ export class SignedOutStep {
   }
 
   private async help<T>(page: Page, failed: Error, step: () => Promise<T>): Promise<T> {
+    if (languageStopped(page)) throw new SlowAnswer(NOT_CHECKED, { cause: failed }); // a stopped save asks for no step help
     const a = await this.ask(page, failed, { step: stuckWhere(new Error().stack), test: testTitle() });
     if (!a) throw failed;
     if (!a.helped) throw notPast(a, failed, same); // self-healing batch 1: the cause decides (shared with the phone)

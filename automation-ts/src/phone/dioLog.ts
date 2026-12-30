@@ -1,6 +1,6 @@
-import { CallFacts } from '../report/networkEvents';
 import { AppLine } from './logcatLine';
 import { CallLogReader } from './callLogReader';
+import { LoggedCall, OpenCall } from './phoneSaveCalls';
 
 type Kind = 'request' | 'response' | 'error';
 
@@ -26,6 +26,10 @@ interface Sent {
 const START: Array<[RegExp, Kind]> = [[/^\*\*\* Request \*\*\*/, 'request'], [/^\*\*\* Response \*\*\*/, 'response'], [/^\*\*\* Dio(Exception|Error) \*\*\*/, 'error']];
 const FIELD = /^(uri|method|statusCode): (.*)$/;
 
+function asked(s?: Sent): Pick<LoggedCall, 'method' | 'sent' | 'request' | 'closed'> {
+  return { method: s?.method ?? '', sent: s?.at ?? 0, request: s?.data, closed: /^Instance of 'FormData'/.test(s?.data ?? '') };
+}
+
 /**
  * Flutter apps on Dio with its LogInterceptor on: "*** Request ***" (uri, method, headers, data), later "*** Response ***"
  * (uri, statusCode, Response Text) or "*** DioException ***" (uri, the error), each block ending with a blank line.
@@ -36,7 +40,7 @@ export class DioLog implements CallLogReader {
   private block: Block | null = null;
   private readonly sent: Sent[] = [];
 
-  read(line: AppLine): CallFacts[] {
+  read(line: AppLine): LoggedCall[] {
     const text = line.text;
     const start = START.find(([re]) => re.test(text));
     if (start) {
@@ -50,7 +54,11 @@ export class DioLog implements CallLogReader {
     return [];
   }
 
-  flush(): CallFacts[] {
+  waiting(): OpenCall[] {
+    return this.sent.map((s) => ({ ...asked(s), url: s.uri, ms: 0 }));
+  }
+
+  flush(): LoggedCall[] {
     const done = this.end();
     this.sent.length = 0;
     return done;
@@ -70,7 +78,7 @@ export class DioLog implements CallLogReader {
     else if (b.kind === 'error' && !b.error) b.error = text.trim();
   }
 
-  private end(): CallFacts[] {
+  private end(): LoggedCall[] {
     const b = this.block;
     this.block = null;
     if (!b || !b.uri) return [];
@@ -83,6 +91,6 @@ export class DioLog implements CallLogReader {
     const req = i >= 0 ? this.sent.splice(i, 1)[0] : undefined;
     const status = b.status || Number(/status code of (\d{3})/.exec(b.error)?.[1] ?? 0);
     const sent = req?.at ?? b.at;
-    return [{ method: req?.method ?? '', url: b.uri, sent, status, ms: b.at - sent, request: req?.data, response: body, error: b.kind === 'error' ? b.error : '' }];
+    return [{ ...asked(req), url: b.uri, sent, status, ms: b.at - sent, response: body, error: b.kind === 'error' ? b.error : '', unread: b.body === null }];
   }
 }

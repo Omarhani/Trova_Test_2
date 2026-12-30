@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { emit } from '../../report/liveEvents';
+import { ownAddress, ownWords } from '../../report/ownScreenCall';
 import { HelpAnswer } from '../../run/aiHelp/helpAnswer';
 import { RunnerHelp } from '../../run/aiHelp/runnerHelp';
 import { StuckAt, stuckWhere as firstFrameOutside } from '../../run/aiHelp/stuckAt';
@@ -39,7 +40,7 @@ export class AiHelpAsk {
   async ask(page: Page, failed: Error, where: StuckAt): Promise<HelpAnswer | null> {
     if (!this.help.on() || !this.on()) return null;
     console.log('A step is stuck - the test waits while Trova\'s AI helps in this browser');
-    return this.help.ask(where, failed, { url: safe(() => page.url()), title: await page.title().catch(() => ''),
+    return this.help.ask(where, failed, { url: ownAddress(safe(() => page.url())), title: ownWords(await page.title().catch(() => '')),
       codeBox: await page.evaluate(CODE_BOX).catch(() => false) === true });
   }
 }

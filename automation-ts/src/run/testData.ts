@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { AppFileFacts } from '../phone/appFileInstall';
 import { asObject, asText, byName, JsonObject, section } from './runDataFile';
 
 /** The phone app of the environment (Test Data -> Environments -> Mobile app). */
@@ -60,9 +61,33 @@ export class TestData {
     return this.read().PROD === true;
   }
 
+  /** the run ticks the app's Production server - and whether the tester said Yes at its start */
+  prodServer(): boolean {
+    return this.read().PROD_SERVER === true;
+  }
+
+  prodServerYes(): boolean {
+    return this.read().PROD_SERVER_YES === true;
+  }
+
   mobile(): MobileApp {
     const m = asObject(this.read().MOBILE);
     return { appPackage: asText(m.APP_PACKAGE), appActivity: asText(m.APP_ACTIVITY), appFile: asText(m.APK_PATH) };
+  }
+
+  /** the App server the phone app must use (Test Data -> Environments -> Mobile app); '' = not set */
+  appServer(): string {
+    return asText(asObject(this.read().MOBILE).APP_SERVER).trim();
+  }
+
+  /** the app file's facts the platform read from the file, and whether a newer one goes over the phone's app */
+  appFile(): AppFileFacts {
+    const m = asObject(this.read().MOBILE);
+    const code = asText(m.APK_VERSION_CODE);
+    return {
+      appPackage: asText(m.APP_PACKAGE), file: asText(m.APK_PATH), filePackage: asText(m.APK_PACKAGE), version: asText(m.APK_VERSION),
+      versionCode: /^\d+$/.test(code) ? Number(code) : -1, installNewer: asText(m.INSTALL_NEWER) === 'true',
+    };
   }
 
   /** the e-mail inbox the app's e-mails go to (Test Data -> Environments -> E-mail inbox); no server = Gmail */

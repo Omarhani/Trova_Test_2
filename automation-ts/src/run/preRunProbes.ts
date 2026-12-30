@@ -6,8 +6,9 @@ import { appiumAddress } from '../phone/phoneSession';
 import { BrowserLook } from '../signin/browserSignIn';
 import { browserSignIns } from '../signin/browserSignInFile';
 import { asObject, asText, section } from './runDataFile';
-import { lockedIn, lockGoneWithin, phoneStateIn } from './phoneReady';
+import { phoneStateIn, wakeAndClear } from './phoneReady';
 import { PreRunDeps } from './preRunCheck';
+import { sideLogins } from './sideLogin';
 import { SuitePlan } from './suitePlan';
 import { testData } from './testData';
 
@@ -27,7 +28,7 @@ function adb(args: string[]): Promise<string> {
   });
 }
 
-/** connected and unlocked (an unlocked-by-swipe lock screen is woken and put away, as Appium does; a code lock is not) */
+/** connected, awake and unlocked, with no leftover system pop-up (a code lock is not unlocked) */
 async function phoneReady(): Promise<string | null> {
   let devices: string;
   try {
@@ -39,15 +40,8 @@ async function phoneReady(): Promise<string | null> {
   const state = phoneStateIn(devices, udid);
   if (state) return state;
   const on = udid ? ['-s', udid] : [];
-  const locked = async (): Promise<boolean> => lockedIn(await adb([...on, 'shell', 'dumpsys', 'window']).catch(() => ''));
-  if (!(await locked())) return null;
-  await adb([...on, 'shell', 'input', 'keyevent', 'KEYCODE_WAKEUP']).catch(() => '');
-  await adb([...on, 'shell', 'wm', 'dismiss-keyguard']).catch(() => '');
-  return (await lockGoneWithin(locked, UNLOCK_WAIT_MS)) // a condition wait, no fixed sleep
-    ? null : 'The phone is locked - unlock it and run again (Trova never types a phone\'s lock code)';
+  return wakeAndClear((args) => adb([...on, 'shell', ...args]));
 }
-
-const UNLOCK_WAIT_MS = 2_000;
 
 async function answers(url: string, ms: number): Promise<string | null> {
   try {
@@ -72,9 +66,9 @@ async function appUp(): Promise<string | null> {
   return why ? `The app's server (${new URL(url).host}) could not be reached from this computer (${why}) - check the network or the environment's address` : null;
 }
 
-/** the logins the suite signs in as: every block's signedInAs, else the run's login */
+/** the logins the suite signs in as on the web: every block's webSignedInAs or signedInAs, else the run's login */
 function webLogins(plan: SuitePlan): string[] {
-  const named = plan.blocks.map((b) => b.params.signedInAs ?? '').filter((l) => l && !l.startsWith('${'));
+  const named = sideLogins('web', plan.blocks.map((b) => b.params));
   const forced = process.env.TROVA_LOGIN?.trim();
   let run = '';
   try {

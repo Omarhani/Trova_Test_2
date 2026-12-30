@@ -1,4 +1,5 @@
 import { emit } from '../report/liveEvents';
+import { savedAnswers } from '../report/savedAnswers';
 import { LogLine } from './phoneProblems';
 import { PhoneLogFeed } from './phoneLogFeed';
 import { Phone } from './phoneSession';
@@ -20,14 +21,16 @@ export function watchPhoneLog(phone: Phone, appPackage: string): () => Promise<v
   });
   let busy: Promise<void> = Promise.resolve();
   let reading = false;
-  const timer = setInterval(() => {
-    if (reading) return;
+  const read = (): Promise<void> => {
     reading = true;
-    busy = feed.drain().catch(() => undefined).finally(() => { reading = false; });
-  }, READ_EVERY_MS);
+    return busy = busy.then(() => feed.drain()).catch(() => undefined).finally(() => { reading = false; });
+  };
+  const timer = setInterval(() => { if (!reading) void read(); }, READ_EVERY_MS);
   timer.unref();
+  savedAnswers.readPhone = read; // a save does not wait for the clock
   return async () => {
     clearInterval(timer);
+    savedAnswers.readPhone = undefined;
     await busy;
     await feed.finish().catch(() => undefined);
   };

@@ -29,10 +29,10 @@ export class SecretValues {
 
   constructor(private readonly send: Send = channel) {}
 
-  /** the value kept by its new reference; gives the reference */
-  keep(value: string): string {
+  /** the value kept by its new reference; gives the reference (later = false: later texts are left as they are) */
+  keep(value: string, later = true): string {
     const ref = randomBytes(8).toString('hex');
-    if (value.length > 1) this.known.add(value);
+    if (later && value.length > 1) this.known.add(value);
     this.send(ref, value);
     return ref;
   }

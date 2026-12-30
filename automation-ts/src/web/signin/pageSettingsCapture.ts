@@ -1,4 +1,5 @@
 import { Page } from '@playwright/test';
+import { waitFor } from '../../core/dynamicWait';
 import { emptyState, putState } from './browserPut';
 
 const SECRET_KEY = /(token|jwt|auth|session|secret|password|pass|otp|user|account|refresh)/i;
@@ -25,10 +26,7 @@ export async function readPageSettings(page: Page, url: string): Promise<PageSet
   await putState(page, emptyState(), origin);
   await page.goto(url, { waitUntil: 'load', timeout: 30_000 });
   let out: PageSettings = {};
-  for (const until = Date.now() + 2000; ; await page.waitForTimeout(250)) {
-    out = await settingsNow(page);
-    if (Object.keys(out).length || Date.now() >= until) break;
-  }
+  await waitFor(async () => Object.keys(out = await settingsNow(page)).length > 0, { maxMs: 2000, everyMs: 250 });
   await putState(page, emptyState(), origin);
   return out;
 }

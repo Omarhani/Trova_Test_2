@@ -29,7 +29,7 @@ export function isTsSuite(xml: string): boolean {
 }
 
 export function parseSuite(xml: string): SuitePlan {
-  const suite = /<suite\b([^>]*)>([\s\S]*)<\/suite>/.exec(xml);
+  const suite = /<suite\b([^>]*)>([\s\S]*)<\/suite>/.exec(xml.replace(/<!--[\s\S]*?-->/g, '')); // a commented-out block is no block
   if (!suite) throw new Error('The suite file has no <suite> - open the suite in Trova and save it again');
   const body = suite[2];
   const blocksXml = [...body.matchAll(/<test\b([^>]*)>([\s\S]*?)<\/test>/g)];

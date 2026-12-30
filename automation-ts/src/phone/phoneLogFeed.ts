@@ -1,5 +1,7 @@
-import { callEvent, CallFacts, wantedCall } from '../report/networkEvents';
-import { CallLogReader } from './callLogReader';
+import { seenAnswer } from '../records/seenAnswer';
+import { callEvent, wantedCall } from '../report/networkEvents';
+import { savedAnswers } from '../report/savedAnswers';
+import { LoggedCall, saveCallOf, WaitingReader } from './phoneSaveCalls';
 import { DioLog } from './dioLog';
 import { AppLine, parseLogcat } from './logcatLine';
 import { OkHttpLog } from './okHttpLog';
@@ -29,10 +31,12 @@ export interface LogFeedSource {
 export class PhoneLogFeed {
   private readonly pids = new Set<number>();
   private readonly sent = new Set<string>();
-  private readonly readers: CallLogReader[] = [new OkHttpLog(), new DioLog()];
+  private readonly readers: WaitingReader[] = [new OkHttpLog(), new DioLog()];
   private problems = 0;
   private leftOut = 0;
   private calls = 0;
+  /** the time of the newest line that was read */
+  private newest = 0;
   private finished = false;
 
   constructor(private readonly src: LogFeedSource) {}
@@ -44,10 +48,13 @@ export class PhoneLogFeed {
     const lines = log.map((e) => parseLogcat(e.message, e.timestamp ?? Date.now()))
       .filter((l): l is AppLine => l !== undefined && inCase(l, since));
     lines.forEach((l) => this.learnPid(l));
+    const done: LoggedCall[] = [];
     for (const line of lines) {
+      this.newest = Math.max(this.newest, line.at);
       this.problem(line);
-      if (this.pids.has(line.pid)) this.sendCalls((r) => r.read(line));
+      if (this.pids.has(line.pid)) done.push(...this.sendCalls((r) => r.read(line)));
     }
+    savedAnswers.phoneRead(done.map(saveCallOf), this.readers.flatMap((r) => r.waiting?.() ?? []).filter(ofApp).map(saveCallOf), this.newest);
   }
 
   /** the last read, calls left open, how many problems were left out, and the note when the app wrote no calls - once */
@@ -80,14 +87,18 @@ export class PhoneLogFeed {
     this.src.emit('console', { ...p });
   }
 
-  private sendCalls(take: (r: CallLogReader) => CallFacts[]): void {
-    for (const call of this.readers.flatMap(take)) {
-      if (!wantedCall('xhr', call.url, call.method || 'GET')) continue;
+  private sendCalls(take: (r: WaitingReader) => LoggedCall[]): LoggedCall[] {
+    const calls = this.readers.flatMap(take).filter(ofApp);
+    for (const call of calls) {
       this.calls++;
       this.src.emit('call', callEvent(call));
+      if (call.response && call.status >= 200 && call.status < 300) seenAnswer(call, call.url, call.request ?? '', call.response, false);
     }
+    return calls;
   }
 }
+
+const ofApp = (c: Pick<LoggedCall, 'url' | 'method'>): boolean => wantedCall('xhr', c.url, c.method || 'GET');
 
 /** written during the case: at or after its start (same second counts), compared as the phone writes its time */
 function inCase(line: AppLine, since: string | undefined): boolean {

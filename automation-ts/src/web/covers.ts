@@ -1,4 +1,7 @@
 import { Page } from '@playwright/test';
+import { within } from './signin/pageChannel';
+import { waitFor } from '../core/dynamicWait';
+import { READ_MS } from './signin/signInScripts';
 
 /** loading layers of the common UI kits - only while shown */
 export const COVERS = [
@@ -15,10 +18,7 @@ export const COVERS = [
 export async function settle(page: Page, ms: number): Promise<void> {
   const until = Date.now() + ms;
   await page.waitForLoadState('load', { timeout: ms }).catch(() => undefined);
-  while (Date.now() < until) {
-    if (!(await coveredNow(page))) return;
-    await page.waitForTimeout(150);
-  }
+  if (Date.now() < until) await waitFor(async () => !(await coveredNow(page)), { maxMs: until - Date.now(), everyMs: 150 });
 }
 
 /**
@@ -27,7 +27,7 @@ export async function settle(page: Page, ms: number): Promise<void> {
  * isVisible does not look at opacity, so the page looked covered forever)
  */
 export async function coveredNow(page: Page): Promise<boolean> {
-  return page.locator(COVERS).evaluateAll((els) => els.some((el) => {
+  return within(page.locator(COVERS).evaluateAll((els) => els.some((el) => {
     const r = el.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return false;
     for (let e: Element | null = el; e; e = e.parentElement) {
@@ -35,5 +35,5 @@ export async function coveredNow(page: Page): Promise<boolean> {
       if (st.display === 'none' || st.visibility === 'hidden' || Number(st.opacity) === 0) return false;
     }
     return true;
-  })).catch(() => false);
+  })), READ_MS, false); // a page that stops answering is no loading layer to wait for
 }

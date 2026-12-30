@@ -5,11 +5,16 @@ import { runEndDeps } from '../phone/blockPhoneDeps';
 import { endKeptPhone } from '../phone/phoneForBlock';
 import { startPhoneWarmUp } from '../phone/phoneWarmUpDeps';
 import { browserSeen, sayDevice } from '../report/deviceSeen';
+import { RUN_STARTED } from '../records/createdBefore';
 import { emit } from '../report/liveEvents';
 import { runSignIns } from '../signin/runSignIns';
 import { runSignInBook } from '../signin/runSignInBook';
 import { pickedBrowser } from '../web/browserChoice';
 import { startSharedBrowser } from '../web/sharedBrowser';
+import { blockBook } from './blockNeeds';
+import { NEW_BROWSER, triesFrom } from './chainTries';
+import { hiddenValues } from './hiddenValues';
+import { leftRecord } from './leftRecord';
 import { checkBeforeRun } from './preRunApply';
 import { retryBook } from './retryBook';
 import { prepareRun } from './runParts';
@@ -20,7 +25,7 @@ import { needsWeb, parseSuite, SuitePlan } from './suitePlan';
 async function browserFor(plan: SuitePlan | undefined): Promise<(() => Promise<void>) | undefined> {
   if (plan) process.env.TROVA_BROWSER = pickedBrowser(process.env, plan.params); // the suite's browser parameter when the run names none
   if (!plan || !needsWeb(plan)) return undefined;
-  const close = await startSharedBrowser();
+  const close = await startSharedBrowser(triesFrom(process.env) >= Number(plan.params[NEW_BROWSER] ?? Infinity));
   sayDevice(browserSeen(process.env.TROVA_BROWSER));
   return close;
 }
@@ -37,10 +42,12 @@ function warmUp(plan: SuitePlan | undefined): Promise<void> {
  * one pre-run check, and what to close after the last block (runParts: never left running).
  */
 export default async function runSetup(): Promise<() => Promise<void>> {
+  process.env[RUN_STARTED] = String(Date.now()); // every block's process gets it
+  await hiddenValues.load(); // this process writes the run's report
   const file = process.env.TROVA_SUITE_FILE?.trim();
   const plan = file ? parseSuite(fs.readFileSync(file, 'utf8')) : undefined;
   return prepareRun({
-    forgetFiles: () => { runSignIns.forget(); runSignInBook.forget(); retryBook.forget(); runStops.forget(); },
+    forgetFiles: () => { runSignIns.forget(); runSignInBook.forget(); retryBook.forget(); runStops.forget(); blockBook.forget(); leftRecord.forget(); },
     startBrowser: () => browserFor(plan),
     startPhoneServer: async () => (plan && needsPhone(plan) ? appiumSetup() : undefined),
     checkBeforeRun: async () => { if (plan) await checkBeforeRun(plan); }, // once, 10 s at most

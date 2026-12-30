@@ -4,6 +4,7 @@ import { nextStep } from '../report/stepNumbers';
 import { locate } from './anyOf';
 import { ClockDialog, DIALOG } from './clockDialog';
 import { ClockTime } from './clockTime';
+import { waitFor } from '../core/dynamicWait';
 import { settle } from './covers';
 
 /** a plain or native time box (not read-only, no clock dialog behind it) */
@@ -30,13 +31,10 @@ async function type(input: Locator, text: string, want: ClockTime): Promise<void
 }
 
 /** the field's value once it shows the time, at most seconds; what it shows otherwise */
-async function readBack(page: Page, input: Locator, want: ClockTime, seconds: number): Promise<string> {
-  const until = Date.now() + seconds * 1000;
-  for (;;) {
-    const shown = (await input.inputValue().catch(() => '')).trim();
-    if (want.matches(shown) || Date.now() >= until) return shown;
-    await page.waitForTimeout(200);
-  }
+async function readBack(input: Locator, want: ClockTime, seconds: number): Promise<string> {
+  let shown = '';
+  await waitFor(async () => want.matches(shown = (await input.inputValue().catch(() => '')).trim()), { maxMs: seconds * 1000, everyMs: 200 });
+  return shown;
 }
 
 /**
@@ -63,7 +61,7 @@ export async function setTime(page: Page, field: string, time: string, seconds =
     if (!opened) throw new Error(`${what}'s clock did not open within ${s} s`);
     await new ClockDialog(page, what).choose(want, s);
   }
-  const shown = await readBack(page, input, want, s);
+  const shown = await readBack(input, want, s);
   if (!want.matches(shown)) throw new Error(`${what} shows "${shown}" after choosing ${want}`);
   return shown;
 }
