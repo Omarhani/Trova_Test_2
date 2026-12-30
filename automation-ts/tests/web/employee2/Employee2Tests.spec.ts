@@ -1,3 +1,4 @@
+import { Page } from '@playwright/test';
 import { webTest, param, checkEquals, checkTrue, caseRecords } from '../../base/BaseTest';
 import { checkSaved } from '../../../src/records/checkSaved';
 import { PendingRequestsPage } from '../../../src/web/pages/PendingRequestsPage';
@@ -10,6 +11,11 @@ webTest.describe.configure({ mode: 'serial' });
 
 const EMPLOYEE = 'employee_one';
 const DEPENDS = 'Skipped - depends on test 1 (Add a new employee with all required data), which did not pass';
+
+/** a name the app takes: every digit turned into a letter, so it stays unique for the run */
+function namePart(value: string): string {
+  return value.replace(/[0-9]/g, (d) => String.fromCharCode(97 + Number(d)));
+}
 
 /** the employee test 1 added in this run; the test is skipped, naming test 1, when there is none */
 function addedEmployee(): string {
@@ -49,7 +55,8 @@ webTest('testAddANewEmployeeWithAllRequiredData', async ({ page }) => {
 
 webTest("testEditAPendingEmployeeSFirstNameAndJobTitle", async ({ page }) => {
   const userName = addedEmployee();
-  const newFirstName = param('new_first_name', 'Edited{run:11}');
+  // the app takes no digits in a name: the run stamp's digits become letters (0 -> a ... 9 -> j)
+  const newFirstName = namePart(param('new_first_name', 'Edited{run:11}'));
   const newJobTitle = param('new_job_title', 'Senior Accountant');
   const requests = new PendingRequestsPage(page);
   // Step 1: open the "طلبات التسجيل" page
@@ -75,6 +82,20 @@ webTest("testEditAPendingEmployeeSFirstNameAndJobTitle", async ({ page }) => {
 });
 
 webTest('testDeleteAPendingRegistrationRequest', async ({ page }) => {
+  const { requests, userName } = await deleteAndSearchAgain(page);
+  checkTrue('[E1] Empty table - the list shows لا يوجد بيانات', await requests.showsNoData());
+  checkEquals('[E1] Empty table - the deleted request is no longer listed', await requests.requestCount(userName, 0), 0);
+});
+
+/** the wrong-on-purpose twin (block parameter trap=true): the same steps, its last check expects the deleted request still listed */
+webTest('testDeleteAPendingRegistrationRequestTrap', async ({ page }) => {
+  const { requests, userName } = await deleteAndSearchAgain(page);
+  checkTrue('[E1] Empty table - the list shows لا يوجد بيانات', await requests.showsNoData());
+  checkEquals('[E1] Empty table - the deleted request is no longer listed (wrong on purpose)', await requests.requestCount(userName, 1), 1);
+});
+
+/** steps 1-6 of "Delete a pending registration request": the request seen, deleted, confirmed and searched again */
+async function deleteAndSearchAgain(page: Page): Promise<{ requests: PendingRequestsPage; userName: string }> {
   const userName = addedEmployee();
   const requests = new PendingRequestsPage(page);
   // Step 1: Open طلبات التسجيل
@@ -91,6 +112,5 @@ webTest('testDeleteAPendingRegistrationRequest', async ({ page }) => {
   await checkSaved(() => requests.confirmDelete(param('deleted_message', 'تم حذف الطلب بنجاح')));
   // Step 6: Search the added employee again
   await requests.searchFor(userName);
-  checkEquals('[E1] Empty table - the deleted request is no longer listed', await requests.requestCount(userName, 0), 0);
-  checkTrue('[E1] Empty table - the list shows لا يوجد بيانات', await requests.showsNoData());
-});
+  return { requests, userName };
+}
