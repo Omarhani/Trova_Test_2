@@ -1,5 +1,6 @@
 import * as http from 'node:http';
 import * as https from 'node:https';
+import { dated } from '../../records/createdBefore';
 import { SlowAnswer } from '../../report/failureKind';
 import { HttpAnswer, HttpRequest, HttpSend, json } from './recipe/http';
 
@@ -21,7 +22,7 @@ export const send: HttpSend = (request) => new Promise((resolve, reject) => {
   const req = lib.request(url, { method: request.method, headers: withLength(request.headers, request.body) }, (res) => {
     const chunks: Buffer[] = [];
     res.on('data', (c: Buffer) => chunks.push(c));
-    res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
+    res.on('end', () => resolve(dated({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8'), headers: res.headers }, res.headers.date)));
     res.on('error', (e) => reject(cannotReach(path, e)));
   });
   req.setTimeout(LIMIT_MS, () => req.destroy(new SlowAnswer(`The call ${path} - expected: an answer, seen: none within ${LIMIT_MS / 1000} s`)));

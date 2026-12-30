@@ -1,4 +1,5 @@
 import { Dialog, Page } from '@playwright/test';
+import { waitFor } from '../core/dynamicWait';
 
 /** how long a browser message nobody takes stays open before it is closed (an unexpected one never blocks the page) */
 const UNTAKEN_MS = 15_000;
@@ -31,10 +32,8 @@ export function watchBrowserMessages(page: Page): void {
 /** the oldest open browser message once one shows (within seconds); take = it leaves the queue to be answered */
 export async function browserMessage(page: Page, seconds: number, take: boolean): Promise<Dialog> {
   const queue = held.get(page) ?? [];
-  const until = Date.now() + seconds * 1000;
-  while (queue.length === 0) {
-    if (Date.now() >= until) throw new Error(`No browser message showed within ${seconds} s`);
-    await new Promise((r) => setTimeout(r, 100));
+  if (!(await waitFor(() => queue.length > 0, { maxMs: seconds * 1000, everyMs: 100 }))) {
+    throw new Error(`No browser message showed within ${seconds} s`);
   }
   const first = queue[0];
   if (take) {

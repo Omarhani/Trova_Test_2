@@ -1,15 +1,17 @@
-import { CallFacts } from '../report/networkEvents';
 import { AppLine } from './logcatLine';
 import { CallLogReader } from './callLogReader';
+import { LoggedCall, OpenCall } from './phoneSaveCalls';
 
 const REQUEST = /^--> ([A-Z]+) (https?:\/\/\S+)/;
 const REQUEST_END = /^--> END /;
 const ANSWER = /^<-- (\d{3})\b.*?(https?:\/\/\S+)(?: \((\d+)ms)?/;
 const FAILED = /^<-- HTTP FAILED: (.*)$/;
 const ANSWER_END = /^<-- END HTTP/;
+/** "(41-byte body)" at an end = the whole text was written; "(binary 41-byte body omitted)" or no size = it was not */
+const WRITTEN = /\d-byte(?!.*omitted)/;
 
 interface Open {
-  facts: CallFacts;
+  facts: LoggedCall;
   /** past the blank line between headers and body */
   inBody: boolean;
   part: 'request' | 'answer';
@@ -23,7 +25,7 @@ interface Open {
 export class OkHttpLog implements CallLogReader {
   private readonly open = new Map<number, Open>();
 
-  read(line: AppLine): CallFacts[] {
+  read(line: AppLine): LoggedCall[] {
     const text = line.text;
     const request = REQUEST.exec(text);
     if (request) return this.start(line, request[1], request[2]);
@@ -37,23 +39,30 @@ export class OkHttpLog implements CallLogReader {
       Object.assign(call, { part: 'answer', inBody: false });
       return [];
     }
-    if (ANSWER_END.test(text)) return this.close(line.tid, {});
-    if (REQUEST_END.test(text)) return [];
+    if (ANSWER_END.test(text)) return this.close(line.tid, { unread: !WRITTEN.test(text) });
+    if (REQUEST_END.test(text)) {
+      call.facts.closed = /omitted/.test(text);
+      return [];
+    }
     this.body(call, text);
     return [];
   }
 
-  flush(): CallFacts[] {
+  waiting(): OpenCall[] {
+    return [...this.open.values()].map(({ facts, part }) => ({ ...facts, unread: true, status: part === 'answer' ? facts.status : undefined }));
+  }
+
+  flush(): LoggedCall[] {
     const done = [...this.open.values()].filter((c) => c.part === 'answer').map((c) => c.facts);
     this.open.clear();
     return done;
   }
 
-  private start(line: AppLine, method: string, url: string): CallFacts[] {
+  private start(line: AppLine, method: string, url: string): LoggedCall[] {
     const left = this.open.get(line.tid);
     this.open.set(line.tid, { facts: { method, url, sent: line.at, status: 0, ms: 0, request: undefined, response: undefined, error: '' },
       inBody: false, part: 'request' });
-    return left?.part === 'answer' ? [left.facts] : [];
+    return left?.part === 'answer' ? [{ ...left.facts, unread: true }] : [];
   }
 
   private body(call: Open, text: string): void {
@@ -65,7 +74,7 @@ export class OkHttpLog implements CallLogReader {
     call.facts[key] = call.facts[key] === undefined ? text : `${call.facts[key]}\n${text}`;
   }
 
-  private close(tid: number, last: Partial<CallFacts>): CallFacts[] {
+  private close(tid: number, last: Partial<LoggedCall>): LoggedCall[] {
     const call = this.open.get(tid);
     this.open.delete(tid);
     return call ? [{ ...call.facts, ...last }] : [];

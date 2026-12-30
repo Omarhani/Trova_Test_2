@@ -1,4 +1,5 @@
 import { checkLine } from '../report/checks';
+import './olderMadeRecords'; // an own older clean-up never deletes a name as an id: every one of them reads this file, which had one text only
 
 /** where set-up and clean-up lines go: a passed line, a failed one (the run's check lines by default) */
 export interface Lines {

@@ -1,4 +1,5 @@
 import { Locator, Page } from '@playwright/test';
+import { waitFor } from '../core/dynamicWait';
 import { ClockTime } from './clockTime';
 
 /** the clock dialog on top: Angular Material style (mat-clock / a time-frame header) */
@@ -58,13 +59,8 @@ export class ClockDialog {
   }
 
   private async headerShows(part: number, header: string): Promise<boolean> {
-    const until = Date.now() + 3000;
-    do {
-      const texts = await this.dialog.locator(HEADER).allInnerTexts().catch(() => [] as string[]);
-      if ((texts[part] ?? '').trim() === header) return true;
-      await this.page.waitForTimeout(150);
-    } while (Date.now() < until);
-    return false;
+    return (await waitFor(async () => ((await this.dialog.locator(HEADER).allInnerTexts())[part] ?? '').trim() === header,
+      { maxMs: 3000, everyMs: 150 })) === true;
   }
 
   /** measured on the face's "12" / "00", else the known size (the face re-draws between hours and minutes) */

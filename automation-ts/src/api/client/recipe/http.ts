@@ -9,6 +9,8 @@ export interface HttpRequest {
 export interface HttpAnswer {
   status: number;
   text: string;
+  /** the headers that came back, when the sender gives them */
+  headers?: Record<string, string | string[] | undefined>;
 }
 
 export type HttpSend = (request: HttpRequest) => Promise<HttpAnswer>;

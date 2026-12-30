@@ -1,4 +1,5 @@
 import { Page } from '@playwright/test';
+import { within } from './pageChannel';
 
 /**
  * The page code a sign-in reads with - the same page code the platform's assistant uses,
@@ -121,7 +122,10 @@ export function script(body: string, ...args: unknown[]): string {
   return `(function () { ${body}\n}).apply(null, ${JSON.stringify(args)})`;
 }
 
-/** runs a page code; undefined when the page could not be read */
+/** how long a page read may take - a page whose own script never ends never answers */
+export const READ_MS = 5_000;
+
+/** runs a page code; undefined when the page could not be read, or did not answer within READ_MS */
 export async function onPage<T>(page: Page, body: string, ...args: unknown[]): Promise<T | undefined> {
-  return page.evaluate(script(body, ...args)).then((v) => v as T, () => undefined);
+  return within(page.evaluate(script(body, ...args)).then((v) => v as T), READ_MS, undefined);
 }

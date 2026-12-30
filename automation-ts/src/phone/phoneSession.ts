@@ -12,7 +12,7 @@ function udid(): string | undefined {
 
 /**
  * A phone session on the environment's app, set up for a clean start: app data
- * cleared at the start, permissions granted, Appium's keyboard for any text, no idle waits (the home screen animates);
+ * cleared at the start, permissions granted, no idle waits (the keyboard: phoneKeyboardSession) (the home screen animates);
  * its screen streamed to filmPort for the run's film (phoneFilmPlayer). keepAppData: the app keeps its data - and the
  * run's one sign-in in it - for a case that reuses that sign-in instead of signing in again.
  */
@@ -35,8 +35,6 @@ export async function openPhone(filmPort: number, keepAppData = false, launch = 
       'appium:appActivity': app.appActivity,
       'appium:autoGrantPermissions': true,
       'appium:ignoreHiddenApiPolicyError': true,
-      'appium:unicodeKeyboard': true,
-      'appium:resetKeyboard': true,
       'appium:disableWindowAnimation': true,
       'appium:waitForIdleTimeout': 0,
       'appium:enforceAppInstall': false,

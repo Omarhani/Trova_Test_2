@@ -6,7 +6,7 @@ import { runSignInBook } from '../../signin/runSignInBook';
 import { SignInGate } from '../../signin/signInGate';
 import { apiSignInto } from './apiSignInto';
 import { apiSignInShown } from './apiSignInShown';
-import { proveSignedIn } from './appProof';
+import { proveSignedIn, signedOut } from './appProof';
 import { provedAndLooked } from './pageLook';
 import { putState } from './browserPut';
 import { heldLogin, holdLogin } from './heldLogin';
@@ -21,7 +21,9 @@ import { checkTrue } from '../../report/checks';
 import { openedLine } from './signInOpenShown';
 
 /** the run's sign-in gate on the run's one tab, in the suite's mode (hybrid: the app's API; ui: the sign-in page) */
-export function webGate(page: Page, web: string, proved: (login: string) => void = (login) => checkTrue(openedLine(login), true)): SignInGate {
+export function webGate(page: Page, web: string, proved: (login: string) => void = (login) => checkTrue(openedLine(login), true), seen = false,
+  notTaken?: (why: string) => void): SignInGate {
+  let done = seen; // the app was opened and proved a moment ago: the first proof is that one
   return new SignInGate({
     mode: runMode(),
     book: runSignInBook,
@@ -46,7 +48,11 @@ export function webGate(page: Page, web: string, proved: (login: string) => void
     putBrowser: (saved) => putState(page, saved.browser, saved.origin || new URL(web).origin),
     capture: () => captureSaved(page, web),
     put: (saved) => putSaved(page, saved),
-    prove: () => provedAndLooked(page, () => proveSignedIn(page, web)), // an unstyled page is said, never silent
+    prove: async () => {
+      if (done) { done = false; return null; }
+      return provedAndLooked(page, () => proveSignedIn(page, web));
+    }, // an unstyled page is said, never silent
+    notTaken: (why) => { if (signedOut(why)) notTaken?.(why); },
     renewDue: (saved) => renewDue(saved),
     now: () => Date.now(),
     say: (line) => console.log(line),

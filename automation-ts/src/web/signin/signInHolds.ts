@@ -1,6 +1,7 @@
 import { Page, Request } from '@playwright/test';
 import { wantedCall } from '../../report/networkEvents';
 import { refusedPage } from '../pageFacts';
+import { waitFor } from '../../core/dynamicWait';
 import { onPage, STATE } from './signInScripts';
 
 /** how long a freshly put sign-in is watched: at least MIN, done once no call of the app started or answered for QUIET, never past MAX */
@@ -13,6 +14,14 @@ const CALL = new Set(['fetch', 'xhr']);
 /** the app's own call - a map or monitoring call (Google, LogRocket ...) never signs anyone out */
 export function appCall(r: Request): boolean {
   return CALL.has(r.resourceType()) && wantedCall(r.resourceType(), r.url(), r.method());
+}
+
+/**
+ * a call the browser itself cut (the page was opened again or left) - not the app's answer either way (the home
+ * page's calls cut by opening the app again counted as "its first call got no answer")
+ */
+export function cutByBrowser(r: Request): boolean {
+  return /ERR_ABORTED|NS_BINDING_ABORTED|cancelled/i.test(r.failure()?.errorText ?? '');
 }
 
 /** a newly put sign-in watched from the moment the app is opened; holds() = it held (watching stops then) */
@@ -54,14 +63,13 @@ export function watchHold(page: Page, hold = HOLD): HoldWatch {
 
 /** began = the app was opened; at most maxMs from now; done at least minMs after began, once calls were quiet quietMs */
 async function until(page: Page, hold: typeof HOLD, began: number, calls: { last: number }): Promise<boolean> {
-  const looking = Date.now();
-  for (;;) {
-    if (await signedOutNow(page)) return false;
+  const held = await waitFor(async () => {
+    if (await signedOutNow(page)) return 'out';
     const now = Date.now();
-    if (now - looking >= hold.maxMs) return true;
-    if (now - began >= hold.minMs && now - calls.last >= hold.quietMs) return !(await signedOutNow(page));
-    await new Promise((r) => setTimeout(r, hold.lookMs));
-  }
+    if (now - began >= hold.minMs && now - calls.last >= hold.quietMs) return (await signedOutNow(page)) ? 'out' : 'held';
+    return false;
+  }, { maxMs: hold.maxMs, everyMs: hold.lookMs, lastingErrorFails: true });
+  return held !== 'out';
 }
 
 async function signedOutNow(page: Page): Promise<boolean> {

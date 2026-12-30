@@ -4,6 +4,10 @@
  */
 export type LiveEvent = Record<string, unknown> & { t: string };
 
+import { cleanupNote } from '../run/cleanupNote';
+import { hiddenValues } from '../run/hiddenValues';
+import { checkSide } from './checkSide';
+
 export const LIVE = '@@live ';
 
 /** one console line, ASCII only (Arabic as \uXXXX) so any console encoding keeps it */
@@ -14,7 +18,9 @@ export function liveLine(event: Record<string, unknown>): string {
 
 /** prints one event (from the test process or the reporter) */
 export function emit(type: string, fields: Record<string, unknown> = {}): void {
-  process.stdout.write(`${liveLine({ t: type, ...fields })}\n`);
+  const note = cleanupNote.before(type); // the clean-up's first action says the clean-up starts
+  if (note) process.stdout.write(`${liveLine({ t: 'log', text: note })}\n`);
+  process.stdout.write(`${liveLine({ t: type, ...checkSide.fields(type), ...(type === 'secret' ? fields : hiddenValues.hideIn(fields)) })}\n`);
 }
 
 /** a test's kind in the words the run screen knows (Web, Mobile, API) - "Mobile" shows the phone as a phone */

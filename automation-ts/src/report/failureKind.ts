@@ -4,9 +4,10 @@ import { testTimeout } from './testTimeout';
  * why a TS case did not pass, in one of four kinds. "failed" = the app's result was wrong
  * (FAILED, never tried again); "setup" = the network, the phone session, the phone server or the test program let the
  * case down (BLOCKED, tried once more); "signin" = the run's one sign-in ended or was refused (BLOCKED, never a second
- * sign-in); "data" = a record the case needs is missing (BLOCKED, naming it).
+ * sign-in); "data" = a record the case needs is missing (BLOCKED, naming it);
+ * "language" = a save of a language was stopped in the round in the app's other one (BLOCKED, also when the case went on to a red or a pass).
  */
-export type Kind = 'failed' | 'setup' | 'signin' | 'data' | 'slow';
+export type Kind = 'failed' | 'setup' | 'signin' | 'data' | 'slow' | 'language';
 
 /** the annotation a skipped case carries to say why it could not run (the live reporter reads it) */
 export const KIND_NOTE = 'trova-kind';
