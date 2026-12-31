@@ -1,3 +1,5 @@
+import { waitFor } from '../core/dynamicWait';
+
 /**
  * is the run's phone ready - read from adb's and Appium's own answers (plain rules; preRunProbes asks them).
  */
@@ -40,23 +42,34 @@ export function lockFileSays(text: string | undefined, owner: string): string | 
  * (2 min) - then the case is blocked with what held it. null = free.
  */
 export async function waitPhoneFree(held: () => Promise<string | null>, limitMs = 120_000, everyMs = 3_000): Promise<string | null> {
-  const until = Date.now() + limitMs;
-  for (;;) {
-    const why = await held();
-    if (!why) return null;
-    if (Date.now() + everyMs > until) {
-      return `The phone is used by something else (${why}) - waited ${Math.round(limitMs / 60_000) || 1} min, the case could not run`;
-    }
-    await new Promise((r) => setTimeout(r, everyMs));
-  }
+  let why: string | null = null;
+  const free = await waitFor(async () => { why = await held(); return !why; }, { maxMs: limitMs, everyMs, lastingErrorFails: true });
+  return free ? null : `The phone is used by something else (${why}) - waited ${Math.round(limitMs / 60_000) || 1} min, the case could not run`;
 }
 
 const LOOK_EVERY_MS = 150;
 
 /** a condition wait - looks again until the lock screen is gone (true), or ms passed (false) */
 export async function lockGoneWithin(locked: () => Promise<boolean>, ms: number, every = LOOK_EVERY_MS): Promise<boolean> {
-  for (const until = Date.now() + ms; ; await new Promise((r) => setTimeout(r, every))) {
-    if (!(await locked())) return true;
-    if (Date.now() >= until) return false;
+  return (await waitFor(async () => !(await locked()), { maxMs: ms, everyMs: every, lastingErrorFails: true })) === true;
+}
+
+/** a phone's lock code is never typed - a code lock is "Could not check", never a red Failed */
+export const STILL_LOCKED = 'Could not check - unlock the phone';
+
+/**
+ * the set-up before step 1 - a phone asleep or behind a swipe lock is woken and the
+ * lock put away (as Appium does), then leftover system pop-ups are closed. A code lock stops the run (STILL_LOCKED).
+ * shell: `adb [-s udid] shell <args>`. null = ready.
+ */
+export async function wakeAndClear(shell: (args: string[]) => Promise<string>, waitMs = 2_000, every = LOOK_EVERY_MS): Promise<string | null> {
+  const dump = async (): Promise<string> => shell(['dumpsys', 'window']).catch(() => '');
+  const first = await dump();
+  if (lockedIn(first) || /mAwake=false/.test(first)) {
+    await shell(['input', 'keyevent', 'KEYCODE_WAKEUP']).catch(() => '');
+    await shell(['wm', 'dismiss-keyguard']).catch(() => '');
+    if (!(await lockGoneWithin(async () => lockedIn(await dump()), waitMs, every))) return STILL_LOCKED;
   }
+  await shell(['am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS']).catch(() => '');
+  return null;
 }

@@ -43,6 +43,8 @@ export interface GateDeps {
   put: (saved: SavedSignIn) => Promise<void>;
   /** the app opened and proved signed in: null, else why not ("the app refused the saved sign-in") */
   prove: () => Promise<string | null>;
+  /** only in a new browser: the app did not take the run's sign-in over. It throws when the case can go on elsewhere; not given = refused */
+  notTaken?: (why: string) => void;
   /** "in 4 min" when the saved sign-in runs out soon, else null */
   renewDue: (saved: SavedSignIn) => string | null;
   now: () => number;
@@ -91,6 +93,7 @@ export class SignInGate {
     }
     if (this.d.held() !== login) await this.d.put(saved);
     const why = await this.d.prove();
+    if (why) this.d.notTaken?.(why);
     if (why) this.refuse(login, saved.browser ? endedWords(login) : refusedWords(login, why));
     this.d.hold(login);
     this.d.proved(login);

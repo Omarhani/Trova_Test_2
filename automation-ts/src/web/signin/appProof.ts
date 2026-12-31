@@ -3,7 +3,8 @@ import { retryOnce } from '../browserSlow';
 import { settle } from '../covers';
 import { stop } from '../pageOpen';
 import { refusedPage } from '../pageFacts';
-import { appCall, HOLD, watchHold } from './signInHolds';
+import { answerWithin } from '../../core/dynamicWait';
+import { appCall, cutByBrowser, HOLD, watchHold } from './signInHolds';
 
 /** what the app showed after it was opened: its address, whether the sign-in held, its own calls' statuses in order */
 export interface ProofSeen {
@@ -12,14 +13,18 @@ export interface ProofSeen {
   statuses: number[];
 }
 
+const REFUSED = 'the app refused the saved sign-in', LEFT = 'it went to its sign-in page';
+/** the app is up and signed nobody in; an error or no answer says nothing about the sign-in */
+export const signedOut = (why: string): boolean => why === REFUSED || why === LEFT;
+
 /**
  * Proved signed in: none of the app's own calls answered 401 / 403, it is not on its sign-in page, and its first call
  * answered 2xx. null = proved, else why not, in plain words.
  */
 export function proofVerdict(seen: ProofSeen): string | null {
   const no = seen.statuses.find((s) => s === 401 || s === 403);
-  if (no) return 'the app refused the saved sign-in'; // plain words, never a call or a status number
-  if (!seen.held || refusedPage(seen.url)) return 'it went to its sign-in page';
+  if (no) return REFUSED; // plain words, never a call or a status number
+  if (!seen.held || refusedPage(seen.url)) return LEFT;
   if (!seen.statuses.length) return 'it made no call of its own, so Trova could not see it signed in';
   const first = seen.statuses[0];
   if (first === 0) return 'its first call got no answer';
@@ -33,12 +38,12 @@ function watchStatuses(page: Page): { statuses: number[]; first: (ms: number) =>
   const one = new Promise<void>((r) => { answered = r; });
   const done = (status: number): void => { statuses.push(status); answered(); };
   const ok = (a: Response): void => { if (appCall(a.request())) done(a.status()); };
-  const failed = (r: Request): void => { if (appCall(r)) done(0); };
+  const failed = (r: Request): void => { if (appCall(r) && !cutByBrowser(r)) done(0); };
   page.on('response', ok);
   page.on('requestfailed', failed);
   return {
     statuses,
-    first: (ms) => Promise.race([one, new Promise<void>((r) => setTimeout(r, ms))]),
+    first: (ms) => answerWithin(one, ms, undefined),
     stop: () => { page.off('response', ok); page.off('requestfailed', failed); },
   };
 }

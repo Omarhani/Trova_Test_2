@@ -3,17 +3,19 @@ import { runSignInBook } from '../../signin/runSignInBook';
 import { ScreenFirstDeps } from '../../signin/screenFirst';
 import { joinSharedBrowser, sharedTab } from '../sharedBrowser';
 import { openSignedInOn } from '../signedInPage';
+import { openWhileAnswering } from '../openWhileAnswering';
 import { quickKnown, screenKnown } from './signInWays';
 import { keptState } from './keptSignIn';
 import { openShown } from './signInOpenShown';
 import { checkTrue } from '../../report/checks';
 import { currentStep } from '../../report/stepNumbers';
+import { answerWithin } from '../../core/dynamicWait';
 import { stepPictures } from '../stepPictures';
 
 /** the picture of the page now, as a step picture of the running test (at most 5 s) */
 async function pictureNow(tab: import('@playwright/test').Page): Promise<void> {
   stepPictures.shoot(tab, currentStep());
-  await Promise.race([stepPictures.done(tab), new Promise((r) => setTimeout(r, 5000))]);
+  await answerWithin(stepPictures.done(tab), 5000, undefined);
 }
 
 /**
@@ -35,11 +37,12 @@ export const SCREEN_FIRST: ScreenFirstDeps = {
     const { browser, own } = await joinSharedBrowser();
     const tab = await sharedTab(browser);
     // one sign-in line (the sign-in test's own) and the picture of the app after the sign-in
-    await openShown(login, (proved) => openSignedInOn(tab, login, proved), {
+    // a page that stopped answering held the sign-in 5 min - the same 60 s rule as a case's own open
+    await openWhileAnswering(tab, () => openShown(login, (proved) => openSignedInOn(tab, login, proved), {
       onScreen: () => runSignInBook.saved(login)?.onScreen === true,
       check: (text) => checkTrue(text, true),
       picture: () => pictureNow(tab),
-    });
+    }));
     if (own) await browser.close(); // the state is saved for the run; a browser of its own is not left open
   },
   recipe: (login) => {

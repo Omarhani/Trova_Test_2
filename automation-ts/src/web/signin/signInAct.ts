@@ -1,5 +1,6 @@
 import { ElementHandle, Page } from '@playwright/test';
 import { settle } from '../covers';
+import { waitFor } from '../../core/dynamicWait';
 import { findNow } from './signInPage';
 
 const TRIES = 4;
@@ -24,12 +25,23 @@ export async function clickStep(page: Page, selector: string, first: ElementHand
   });
 }
 
-/** empties the box (both ends) and types the value */
-export async function typeStep(page: Page, selector: string, first: ElementHandle | null, value: string): Promise<void> {
+/** empties the box (both ends) and types the value; true = a password box, or a box whose kind could not be read */
+export async function typeStep(page: Page, selector: string, first: ElementHandle | null, value: string): Promise<boolean> {
+  let hidden: Promise<boolean> | undefined;
   await withRetries(page, selector, first, async (el) => {
+    hidden = passwordBox(el); // asked before the typing, read beside it: the typing never waits for it
     await el.fill('', { timeout: 5000 });
     await el.fill(value, { timeout: 5000 });
   });
+  return (await hidden) ?? true;
+}
+
+async function passwordBox(el: ElementHandle): Promise<boolean> {
+  try {
+    return (await el.evaluate((e) => (e as HTMLInputElement).type === 'password')) !== false;
+  } catch {
+    return true;
+  }
 }
 
 async function withRetries(page: Page, selector: string, first: ElementHandle | null, act: Done): Promise<void> {
@@ -52,9 +64,7 @@ async function withRetries(page: Page, selector: string, first: ElementHandle | 
 
 /** waits (up to 2 s) until the old element has left the page, so the next find gets the new one */
 async function gone(page: Page, old: ElementHandle): Promise<void> {
-  for (const until = Date.now() + 2000; Date.now() < until; await page.waitForTimeout(100)) {
-    if (!(await old.evaluate((e) => e.isConnected).catch(() => false))) break;
-  }
+  await waitFor(async () => !(await old.evaluate((e) => e.isConnected).catch(() => false)), { maxMs: 2000, everyMs: 100 });
   await settle(page, 1500);
 }
 

@@ -1,5 +1,6 @@
 import type { ConsoleMessage, Page } from '@playwright/test';
 import { emit } from '../report/liveEvents';
+import { wordsOf } from '../report/networkEvents';
 import { currentStep } from '../report/stepNumbers';
 import { messageShown } from './shownMessages';
 import { TOAST } from './toastWatch';
@@ -43,8 +44,9 @@ export function pageMessageOf(line: string): string | undefined {
   return line.startsWith(MARK) ? line.slice(MARK.length).trim() : undefined;
 }
 
-function tellRun(m: PageMessage): void {
-  emit('log', { text: `The app showed a message: "${m.text}"`, kind: 'message', msg: m.text, step: m.step, at: m.at });
+export function tellRun(m: PageMessage): void {
+  const said = wordsOf(m.text);
+  emit('log', { text: `The app showed a message: "${said}"`, kind: 'message', msg: said, step: m.step, at: m.at });
 }
 
 /** in the page: each message box that shows (or changes its text) is said once on the console with our mark */

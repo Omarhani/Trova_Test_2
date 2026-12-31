@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { coveredNow } from './covers';
+import { waitFor } from '../core/dynamicWait';
 import { anyRequestOpen, requestsInFlight } from './netBusy';
 
 /** a known loading layer holds the count back at most this long - one that never goes (opacity tricks) is no answer */
@@ -17,18 +18,16 @@ export async function countWhenLoaded(page: Page, count: () => Promise<number>, 
   const start = Date.now();
   const until = start + seconds * 1000;
   let last: number | null = null;
-  let matched = false;
-  for (;;) {
-    if (!(await busy(page, start))) {
-      last = await count();
-      if (last === expected && matched) return last;
-      matched = last === expected;
-    } else {
-      matched = false;
-    }
-    if (Date.now() >= until && !matched) break;
-    await page.waitForTimeout(matched ? CONFIRM_MS : 150);
-  }
+  let matchedAt: number | undefined;
+  // seen = the expected count read again CONFIRM_MS later; over = time is up with no match waiting to be confirmed
+  const end = await waitFor(async () => {
+    if (await busy(page, start)) matchedAt = undefined;
+    else if ((last = await count()) !== expected) matchedAt = undefined;
+    else if (matchedAt === undefined) matchedAt = Date.now();
+    else if (Date.now() - matchedAt >= CONFIRM_MS) return 'seen';
+    return Date.now() >= until && matchedAt === undefined && 'over';
+  }, { maxMs: seconds * 1000 + CONFIRM_MS, everyMs: 150, lastingErrorFails: true });
+  if (end === 'seen') return expected;
   return last !== null && last !== expected ? last : -1;
 }
 

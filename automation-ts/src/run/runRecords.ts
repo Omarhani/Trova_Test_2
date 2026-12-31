@@ -1,5 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { proofsOf } from '../records/keptProof';
+import { STAMPS } from './ownStamp';
 
 /**
  * The records a run made, per kind, so its clean-up deletes exactly those. Kept in a
@@ -11,6 +13,7 @@ export class RunRecords {
   keep(key: string, id: string): void {
     const all = this.read();
     (all[key] ??= []).push(id);
+    for (const [list, value] of proofsOf(key, id)) if (!all[list]?.includes(value)) (all[list] ??= []).push(value);
     this.write(all);
   }
 
@@ -28,7 +31,7 @@ export class RunRecords {
 
   /** every kind that has at least one id */
   kinds(): string[] {
-    return Object.entries(this.read()).filter(([, ids]) => ids.length > 0).map(([kind]) => kind);
+    return Object.entries(this.read()).filter(([kind, ids]) => kind !== STAMPS && ids.length > 0).map(([kind]) => kind);
   }
 
   private read(): Record<string, string[]> {

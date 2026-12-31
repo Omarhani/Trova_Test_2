@@ -1,4 +1,5 @@
 import { Page } from '@playwright/test';
+import { answerWithin } from '../../core/dynamicWait';
 
 /**
  * A kept sign-in's values go into and out of the page by the platform's own channel (a page binding) - never
@@ -63,9 +64,7 @@ export async function readWith(page: Page, code: string): Promise<unknown> {
   return got;
 }
 
-/** the answer, or `fallback` when it takes longer than `ms` (the page stopped answering) */
+/** the answer, or `fallback` when it takes longer than `ms` (the page stopped answering) - the starter's one bounded read */
 export function within<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<T>((ok) => { timer = setTimeout(() => ok(fallback), ms); });
-  return Promise.race([work.catch(() => fallback), late]).finally(() => clearTimeout(timer));
+  return answerWithin(work, ms, fallback);
 }
