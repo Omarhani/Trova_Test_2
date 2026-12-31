@@ -1,11 +1,12 @@
 import { Page } from '@playwright/test';
-import { signInStepShown, typedWords } from './signInStepShown';
+import { signInStepShown, Typed, typedWords } from './signInStepShown';
 import { codeAsked, dialogButton, family, findNow, pickBox } from './signInPage';
 import { stepPictures } from '../stepPictures';
+import { waitFor } from '../../core/dynamicWait';
 import { keepCodesHidden } from './codeCover';
 
 type Step = { fill?: string; field?: string; click?: string; wait?: number };
-type Shown = (page: Page, field: string) => Promise<void> | void;
+type Shown = (page: Page, field: string, typed: Typed) => Promise<void> | void;
 
 /** a writer's own run (the runner says so) may finish a sign-in code on the screen; a suite never */
 export function writerTry(): boolean {
@@ -13,8 +14,8 @@ export function writerTry(): boolean {
 }
 
 /** the typing step and its picture, waited for: the picture is taken before the code goes in */
-const showTyping: Shown = async (page, field) => {
-  signInStepShown(page, 'type', typedWords(field));
+const showTyping: Shown = async (page, field, typed) => {
+  signInStepShown(page, 'type', typedWords(field, typed));
   await stepPictures.done(page);
 };
 
@@ -46,7 +47,7 @@ export class CodeStep {
     if (!box || !el) return false;
     await keepCodesHidden(page, el); // covered before typing - the live video never draws the code
     await el.click({ timeout: 5000 });
-    await this.shown(page, field); // its picture before the code is in the boxes
+    await this.shown(page, field, { login: this.login, value: this.fields[field], hidden: true }); // its picture before the code is in the boxes
     await page.keyboard.type(this.fields[field], { delay: 60 });
     this.steps.push({ fill: box, field });
     const button = await pressed(page);
@@ -64,9 +65,5 @@ export class CodeStep {
 
 /** the dialog's confirm button, pressed once it is there (3 s at most); its text or null */
 async function pressed(page: Page): Promise<string | null> {
-  for (const until = Date.now() + 3000; Date.now() < until; await page.waitForTimeout(200)) {
-    const text = await dialogButton(page, true);
-    if (text) return text;
-  }
-  return null;
+  return (await waitFor(() => dialogButton(page, true), { maxMs: 3000, everyMs: 200 })) ?? null;
 }

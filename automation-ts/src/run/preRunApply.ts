@@ -1,9 +1,13 @@
+import { needsPhone } from '../phone/appiumServer';
+import { installAppFile } from '../phone/appFileInstall';
 import { emit } from '../report/liveEvents';
 import { runSignInBook } from '../signin/runSignInBook';
 import { preRunCheck, PreRunResult } from './preRunCheck';
 import { preRunDeps } from './preRunProbes';
 import { runStops, Stops } from './runStops';
+import { appFilePhone } from './appFileProbe';
 import { SuitePlan } from './suitePlan';
+import { testData } from './testData';
 
 /** where the pre-run result goes - the run's files and screen, fakes in the unit tests */
 export interface PreRunSinks {
@@ -32,4 +36,7 @@ export async function checkBeforeRun(plan: SuitePlan): Promise<void> {
     note: (text) => emit('note', { text }),
     say: (line) => console.log(line),
   });
+  if (!needsPhone(plan) || r.stops.phone) return; // no phone, or one not ready / held by someone else: nothing installed
+  const installed = await installAppFile(testData.appFile(), appFilePhone()).catch(() => null);
+  if (installed) { emit('note', { text: `Before the run: ${installed}` }); console.log(installed); }
 }

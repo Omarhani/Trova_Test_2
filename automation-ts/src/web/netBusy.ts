@@ -4,6 +4,7 @@ import { Page, Request } from '@playwright/test';
 export const LONG_POLL_MS = 10_000;
 
 const open = new WeakMap<Page, Map<Request, number>>();
+const pages = new Set<Page>();
 
 /**
  * the page's own calls (xhr / fetch) are followed from the first page object on - a search sent by pressing
@@ -13,6 +14,8 @@ export function followRequests(page: Page): void {
   if (open.has(page) || typeof page.on !== 'function') return;
   const going = new Map<Request, number>();
   open.set(page, going);
+  pages.add(page);
+  page.on('close', () => { pages.delete(page); });
   page.on('request', (r) => { if (['xhr', 'fetch'].includes(r.resourceType())) going.set(r, Date.now()); });
   const done = (r: Request) => { going.delete(r); };
   page.on('requestfinished', done);
@@ -29,4 +32,9 @@ export function requestsInFlight(page: Page, now = Date.now()): number {
 /** any of the page's own calls still open, long waits too */
 export function anyRequestOpen(page: Page): boolean {
   return (open.get(page)?.size ?? 0) > 0;
+}
+
+/** the open pages' own calls still waiting for their answer (long waits left out); undefined = no page is open */
+export function callsWaiting(): number | undefined {
+  return pages.size === 0 ? undefined : [...pages].reduce((n, page) => n + requestsInFlight(page), 0);
 }

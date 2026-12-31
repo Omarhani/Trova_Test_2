@@ -70,14 +70,17 @@ async function addEach(context: BrowserContext, cookies: Cookie[]): Promise<void
   }
 }
 
+/** the app's local and session storage now - by the page channel, under the same time limit as the put */
+export async function readStores(page: Page, limits: PutLimits = LIMITS): Promise<{ local: Record<string, string>; session: Record<string, string> }> {
+  return asStores(await within(readWith(page, READ_STORAGE), limits.answerMs, { local: {}, session: {} }));
+}
+
 /**
  * what the app keeps in the browser now: its local and session storage, and EVERY cookie of the browser whole (every
  * domain and path, with its flags, never only name and value). Values never printed.
  */
 export async function readState(page: Page, limits: PutLimits = LIMITS): Promise<BrowserState> {
-  const none = { local: {}, session: {} };
-  // values come out by the page channel, each read under the same time limit as the put
-  const stores = asStores(await within(readWith(page, READ_STORAGE), limits.answerMs, none));
+  const stores = await readStores(page, limits);
   const all = await page.context().cookies().catch(() => []);
   const cookieList: KeptCookie[] = all.map((c) => ({ name: c.name, value: c.value, domain: c.domain, path: c.path, expires: c.expires,
     httpOnly: c.httpOnly, secure: c.secure, sameSite: c.sameSite }));

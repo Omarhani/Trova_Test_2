@@ -8,6 +8,9 @@ export function isPhoneGone(error: unknown): boolean {
   return error instanceof Error && GONE.test(error.message);
 }
 
+/** the phone connection ended (said in plain words): no wait looks again */
+export const phoneGoneError = (error: unknown): boolean => error instanceof Error && error.message === PHONE_CLOSED;
+
 /** a phone call: when its connection has ended, it fails in plain words instead of the driver's error */
 export async function onPhone<T>(call: () => Promise<T>): Promise<T> {
   try {

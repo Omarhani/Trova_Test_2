@@ -1,4 +1,5 @@
 import { ElementHandle, Page } from '@playwright/test';
+import { waitFor } from '../../core/dynamicWait';
 import { BUTTON, DONE, FIND, onPage, PICK, SAID, script, SHELL, STATE } from './signInScripts';
 
 /**
@@ -65,13 +66,12 @@ export async function pageSays(page: Page): Promise<string> {
 
 /** the element the agent's finder gives now, waiting up to ms; null when it is not there */
 export async function findNow(page: Page, selector: string, ms: number): Promise<ElementHandle | null> {
-  for (const until = Date.now() + ms; ; await page.waitForTimeout(300)) {
+  return (await waitFor(async () => {
     const h = await page.evaluateHandle(script(FIND, selector)).catch(() => undefined);
     const el = h?.asElement() ?? null;
-    if (el) return el;
-    await h?.dispose();
-    if (Date.now() >= until) return null;
-  }
+    if (!el) await h?.dispose();
+    return el;
+  }, { maxMs: ms, everyMs: 300 })) ?? null;
 }
 
 async function doneShows(page: Page, done: string | undefined): Promise<boolean> {

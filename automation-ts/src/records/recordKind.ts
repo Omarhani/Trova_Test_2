@@ -22,10 +22,18 @@ export interface Made {
  * to delete one by its id and how to read it back. The generic clean-up (cleanUpByIds) does the rest for any system.
  */
 export interface RecordKind extends RecordKey {
+  /**
+   * the whole address that adds one ("/api/leave-requests"): only an answer 201 from there tells that the app gave this run the
+   * id of such a record. More than one (the web and the phone add at their own) = a list. Without it a list of records in one
+   * word (/api/requests) counts, unless another kind names it
+   */
+  readonly addedAt?: string | readonly string[];
   /** the clean-up's word when the app has no delete (an invoice is cancelled); default "Deleted" */
   readonly done?: string;
   /** the record's id now, for an entry kept by its unique name; undefined = not there. Default: the entry is the id */
   idOf?(entry: string): Promise<Made | undefined>;
+  /** the same with every record of that name (a Send may go through twice): used instead of idOf when it is there */
+  idsOf?(entry: string): Promise<Made[]>;
   delete(m: Made): Promise<CallResult>;
   /** the follow-up read by id: true while the record is still there */
   isThere(m: Made): Promise<boolean>;

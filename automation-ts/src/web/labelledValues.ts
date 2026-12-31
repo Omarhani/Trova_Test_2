@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { locate } from './anyOf';
+import { waitFor } from '../core/dynamicWait';
 import { settle } from './covers';
 
 const LOOK_EVERY_MS = 250;
@@ -48,12 +49,7 @@ function readByColumn(table: Element, [want, row]: [string[], string]): string {
 /** reads until a value shows (the page finished loading first), at most seconds; "" when none came */
 async function waitedRead(page: Page, seconds: number, read: () => Promise<string>): Promise<string> {
   await settle(page, Math.max(seconds, LOAD_SECONDS) * 1000);
-  const until = Date.now() + Math.max(1, seconds) * 1000;
-  for (;;) {
-    const value = (await read().catch(() => '')).trim();
-    if (value || Date.now() >= until) return value;
-    await page.waitForTimeout(LOOK_EVERY_MS);
-  }
+  return (await waitFor(async () => (await read()).trim(), { maxMs: Math.max(1, seconds) * 1000, everyMs: LOOK_EVERY_MS })) ?? '';
 }
 
 /**

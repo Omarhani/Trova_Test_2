@@ -1,4 +1,5 @@
 import { BrowserContext } from '@playwright/test';
+import type { Json } from '../run/runDataFile';
 import { endOf } from '../web/signin/signInClock';
 
 /** Playwright's own saved browser state: every cookie with its end time, every origin's local storage */
@@ -12,6 +13,8 @@ export interface SavedSignIn {
   origin: string;
   storage: StorageState;
   sessionStorage: Record<string, string>;
+  /** the app's own databases, only in a run with a round in a new browser */
+  indexedDB?: Json[];
   /** when it was made (epoch ms) */
   madeAt: number;
   /** fresh sign-ins after the first one (it ran out, or the app signed out in the middle of a case) */

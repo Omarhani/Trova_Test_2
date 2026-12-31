@@ -1,6 +1,9 @@
 import { test } from '@playwright/test';
 import { blockedSkip } from '../report/blockedSkip';
 import { MissingData } from '../report/failureKind';
+import { blockNow, itemBlock } from '../report/itemCalls';
+import { emit } from '../report/liveEvents';
+import { givenRecord, rememberHanded } from './handedRecord';
 import { RunRecords, runRecords } from './runRecords';
 
 const PREFIX = 'caseRecord|';
@@ -42,7 +45,8 @@ function key(forTest: string, record: string): string {
  * "Pre-condition - <record> made", never the value.
  */
 export class CaseRecords {
-  constructor(private readonly store: RunRecords, private readonly say: (line: string) => void = console.log) {}
+  constructor(private readonly store: RunRecords, private readonly say: (line: string) => void = console.log,
+              private readonly tell: (type: string, fields: Record<string, unknown>) => void = emit, private readonly block: () => string = blockNow) {}
 
   /** the set-up made value for one test (its method name or case title); blank = "Not tested - needs <record>" */
   made(forTest: string, record: string, value: string): string {
@@ -52,7 +56,18 @@ export class CaseRecords {
     this.store.keep(k, value);
     handed++;
     this.say(`Pre-condition - ${record.trim()} made`);
+    this.saved(record);
+    rememberHanded(normRecord(record), value);
     return value;
+  }
+
+  /** a Before item block's saved value goes to its call's step by its name only, never the value */
+  private saved(record: string): void {
+    try {
+      if (itemBlock(this.block())) this.tell('itemsaved', { name: record.trim() });
+    } catch {
+      // only the name is missing on the step
+    }
   }
 
   /** the set-up made value for every test that reads this record */
@@ -62,18 +77,23 @@ export class CaseRecords {
 
   /** the record made for the test (method name), else for its block's case title, else the shared one */
   forTest(method: string | undefined, block: string | undefined, record: string): string | undefined {
+    return this.named(method, block, record) ?? this.onlyOneFor(method, titleOf(block));
+  }
+
+  /** the record kept under exactly this name for the test, its block's case title or every test; never another one */
+  named(method: string | undefined, block: string | undefined, record: string): string | undefined {
     for (const who of [method, titleOf(block), ALL]) {
       if (who === undefined) continue;
       const found = this.store.newestFirst(key(who, record))[0];
       if (found !== undefined) return found;
     }
-    return this.onlyOneFor(method, titleOf(block));
+    return undefined;
   }
 
   /** the record for the test that runs now; the test is skipped "Not tested - needs <record> made by this run" when none */
   mine(record: string): string {
     const info = test.info();
-    const found = this.forTest(info.title, info.project.name, record);
+    const found = this.forTest(info.title, info.project.name, record) ?? givenRecord(normRecord(record));
     if (found === undefined) blockedSkip(test.info(), 'data', `Not tested - needs ${record.trim()} made by this run`);
     return found as string;
   }

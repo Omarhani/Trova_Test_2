@@ -10,6 +10,8 @@ import { SignInProblem } from '../../report/failureKind';
 import { screenSignIn } from './screenSignIn';
 import { appName } from './signInRefusal';
 import { signInStepShown } from './signInStepShown';
+import { watchAfterSignIn } from './afterSignIn';
+import { provedInPlace } from './screenProof';
 
 /**
  * Full screen mode: the run's ONE sign-in on the app's sign-in page with the login's saved steps, then proved. A robot
@@ -20,6 +22,7 @@ export async function screenSignInto(page: Page, web: string, login: string): Pr
   if (!recipe) {
     throw new Error(`Trova has no saved sign-in steps for "${login}" - run one AI session that signs in as ${login}, so full screen mode can sign in on the sign-in page`);
   }
+  const after = watchAfterSignIn(page); // the app's own calls once it left its sign-in page prove it in place
   try {
     const abort = new AbortController();
     const watch = watchRobotTimeout(page, () => pageSays(page));
@@ -27,12 +30,13 @@ export async function screenSignInto(page: Page, web: string, login: string): Pr
       robotTimeoutWords(appName(web), login), abort); // stops in seconds, not at the 5-min limit
     if (healed) keepRecipe(login, healed);
   } catch (e) {
+    after.stop();
     stoppedHere(page, e); // the run page shows where it stopped, with the browser's picture
     if (e instanceof SignInProblem) throw e;
     await stopOnRobot(page, web, login);
     throw e;
   }
-  const why = await proveSignedIn(page, web);
+  const why = await provedInPlace(page, web, after, () => proveSignedIn(page, web)).finally(() => after.stop());
   if (why) {
     stoppedHere(page, why);
     await stopOnRobot(page, web, login);

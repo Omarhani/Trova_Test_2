@@ -2,6 +2,7 @@ import { freePort } from '../core/freePort';
 import type { SuitePlan } from '../run/suitePlan';
 import { keptPhoneFile, runIdNow } from './keptPhone';
 import { phoneHeldBy } from './phoneHeld';
+import { withKeyboardOff } from './phoneKeyboardSession';
 import { openPhone } from './phoneSession';
 import { warmPhone, warmUpPlan } from './phoneWarmUp';
 
@@ -14,7 +15,7 @@ export function startPhoneWarmUp(plan: SuitePlan): Promise<void> {
     held: () => phoneHeldBy(undefined),
     freePort,
     open: async (port, keep, launch) => {
-      const phone = await openPhone(port, keep, launch);
+      const phone = withKeyboardOff(await openPhone(port, keep, launch));
       return { sessionId: phone.sessionId, capabilities: phone.capabilities };
     },
     save: (k) => keptPhoneFile.save({ runId, ...k }),
