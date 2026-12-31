@@ -9,8 +9,8 @@
         <parameter name="signedInAs" value="admin"/>
         <parameter name="employee_first_name" value="Omar"/>
         <parameter name="employee_second_name" value="Trova"/>
-        <parameter name="employee_user_name" value="tc.add.emp+{run:10}@t2.sa"/>
-        <parameter name="employee_job_number" value="{run:10}"/>
+        <parameter name="employee_user_name" value="tc.add.emp+{run}@t2.sa"/>
+        <parameter name="employee_job_number" value="{run}"/>
         <parameter name="employee_department" value="Test"/>
         <parameter name="employee_job_title" value="Accountant"/>
         <groups><run><include name="Web"/></run></groups>
@@ -18,17 +18,17 @@
     </test>
     <test name="TC-7 - Edit a pending employee's first name and job title">
         <parameter name="signedInAs" value="admin"/>
-        <parameter name="new_first_name" value="Edited{run:11}"/>
+        <parameter name="new_first_name" value="Edited{run}"/>
         <parameter name="new_job_title" value="Senior Accountant"/>
-        <parameter name="employee_user_name" value="tc.add.emp+{run:10}@t2.sa"/>
-        <parameter name="employee_job_number" value="{run:10}"/>
+        <parameter name="employee_user_name" value="tc.add.emp+{run}@t2.sa"/>
+        <parameter name="employee_job_number" value="{run}"/>
         <groups><run><include name="Web"/></run></groups>
         <classes><class name="ts:tests/web/employee3/Employee3Tests.spec.ts"><methods><include name="testEditAPendingEmployeesFirstNameAndJobTitle"/></methods></class></classes>
     </test>
     <test name="TC-8 - Delete a pending registration request">
         <parameter name="signedInAs" value="admin"/>
-        <parameter name="employee_user_name" value="tc.add.emp+{run:10}@t2.sa"/>
-        <parameter name="employee_job_number" value="{run:10}"/>
+        <parameter name="employee_user_name" value="tc.add.emp+{run}@t2.sa"/>
+        <parameter name="employee_job_number" value="{run}"/>
         <groups><run><include name="Web"/></run></groups>
         <classes><class name="ts:tests/web/employee3/Employee3Tests.spec.ts"><methods><include name="testDeleteAPendingRegistrationRequest"/></methods></class></classes>
     </test>
